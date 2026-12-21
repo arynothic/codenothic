@@ -274,3 +274,14 @@ a.line-item:hover { color:var(--accent) }
 .pending-text { color:var(--amber) }.spin { animation:spin 1s linear infinite }
 @keyframes spin { to { transform:rotate(360deg) } }
 @media(max-width:800px) { .workspace { grid-template-columns:1fr; gap:10px } .workspace-resize { display:none } .statement-content { max-height:none; min-height:0 } }
+.contest-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(235px,1fr)); gap:9px }
+.contest-tile { display:grid; gap:8px; padding:13px; border:1px solid var(--border); border-radius:8px; background:var(--bg) }
+.contest-tile:hover { border-color:var(--accent); }
+.contest-tile h3 { font-size:18px }
+.contest-tile p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:13px }
+.ranking-tabs { margin-bottom:13px }
+.ranking-handle { display:block; color:var(--secondary) }
+.discussion-comment { border-top:1px solid var(--border); padding:8px 0 0 }
+.discussion-reply { border-left:2px solid var(--border); padding-left:10px; margin-left:14px }
+details.card > summary { cursor:pointer; font-weight:650 }
+details.card[open] > summary { margin-bottom:10px }

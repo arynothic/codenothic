@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { judgeQueue } from "@/lib/events";
 import { redis, redisConnection } from "@/lib/redis";
+import { contestClock, updateStandings } from "./contests";
 import { dispatch, reconcile } from "./dispatch";
 import { finishSubmission, judgePayload, judgeSubmission } from "./judge";
 
@@ -40,7 +41,8 @@ function loop(fn: () => Promise<void>, interval: number) {
 }
 
 const drain = [
-  loop(() => dispatch(queue), 500),
+  loop(() => dispatch(queue, updateStandings), 500),
+  loop(contestClock, 20_000),
   loop(() => reconcile(queue), 60_000),
   loop(async () => { await redis().set(heartbeatKey, new Date().toISOString(), "EX", 30); }, 10_000),
 ];
