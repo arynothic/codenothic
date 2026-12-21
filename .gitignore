@@ -9,3 +9,5 @@ src/generated/
 !.env.example
 
 .codenothic-history/
+
+/public/monaco/

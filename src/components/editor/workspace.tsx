@@ -1,0 +1,140 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlignLeft, ArrowUpRight, Code2, Play, Send } from "lucide-react";
+import { type Language, languages, languageIds } from "@/config/languages";
+import { useTheme } from "@/components/layout/theme";
+import { useToast } from "@/components/layout/providers";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/client-api";
+import { finalVerdict, type Verdict } from "@/features/submissions/contracts";
+import { SubmissionStatus } from "./status";
+
+const Monaco = dynamic(() => import("./monaco"), { ssr: false, loading: () => <div className="editor-loading" aria-label="Loading editor"/> });
+type Sample = { ordinal: number; input: string; expected: string };
+export type Snapshot = {
+  id: string; version: number; verdict: Verdict; timeMs: number | null; memoryKb: number | null; diagnostic: string | null;
+  results: { ordinal: number; visible: boolean; verdict: Verdict; output: string | null; diagnostic: string | null }[];
+};
+
+export function ExecutionResults({ item }: { item: Snapshot }) {
+  return <div className="stack" aria-live="polite">
+    <div className="row"><SubmissionStatus verdict={item.verdict}/>{item.timeMs !== null && <span className="chip mono">{item.timeMs} ms</span>}{item.memoryKb !== null && <span className="chip mono">{(item.memoryKb / 1024).toFixed(1)} MiB</span>}</div>
+    {item.diagnostic && <pre className="case-code">{item.diagnostic}</pre>}
+    {item.results?.map((test) => <div className="result-case" key={test.ordinal}><div className="row between"><strong>{test.visible ? `Case ${test.ordinal}` : `Hidden case ${test.ordinal}`}</strong><SubmissionStatus verdict={test.verdict}/></div>{test.visible && test.output !== null && <pre className="case-code">{test.output || "(empty output)"}</pre>}{test.visible && test.diagnostic && <pre className="case-code">{test.diagnostic}</pre>}</div>)}
+  </div>;
+}
+
+export function Workspace({ slug, contestSlug, member, canSubmit, samples, starter, statement, editorial }: {
+  slug: string; contestSlug?: string; member: boolean; canSubmit: boolean; samples: Sample[];
+  starter: Partial<Record<Language, string>>; statement: ReactNode; editorial?: ReactNode;
+}) {
+  const [language, setLanguage] = useState<Language>("python");
+  const [drafts, setDrafts] = useState<Partial<Record<Language, string>>>({});
+  const [format, setFormat] = useState(0);
+  const [custom, setCustom] = useState(false);
+  const [input, setInput] = useState("");
+  const [sample, setSample] = useState(0);
+  const [tab, setTab] = useState<"statement" | "editorial">("statement");
+  const [output, setOutput] = useState<"cases" | "results">("cases");
+  const [result, setResult] = useState<{ id: string; verdict: Verdict; version: number }>();
+  const [panel, setPanel] = useState(45);
+  const [height, setHeight] = useState(380);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const currentResult = useRef("");
+  const lastToast = useRef("");
+  const theme = useTheme();
+  const toast = useToast();
+  const value = drafts[language] ?? starter[language] ?? languages[language].starter;
+  const key = `codenothic:workspace:${contestSlug ?? "practice"}:${slug}`;
+  const query = useQuery({
+    queryKey: ["submission", result?.id], enabled: Boolean(result),
+    queryFn: () => api<Snapshot>(`/submissions/${result!.id}`),
+    refetchInterval: (q) => q.state.data && finalVerdict(q.state.data.verdict) ? false : Math.min(12_000, 600 * (2 ** Math.min(5, q.state.dataUpdateCount + q.state.errorUpdateCount))),
+  });
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(key);
+      if (stored) {
+        const saved = JSON.parse(stored) as { drafts?: typeof drafts; language?: Language; panel?: number; height?: number };
+        setDrafts(saved.drafts ?? {});
+        if (saved.language && languageIds.includes(saved.language)) setLanguage(saved.language);
+        if (saved.panel && saved.panel >= 25 && saved.panel <= 72) setPanel(saved.panel);
+        if (saved.height && saved.height >= 230 && saved.height <= 650) setHeight(saved.height);
+      }
+    } catch { /* Browsers can disable local storage. */ }
+  }, [key]);
+
+  function remember(next: { drafts?: typeof drafts; language?: Language; panel?: number; height?: number }) {
+    try { window.localStorage.setItem(key, JSON.stringify({ drafts, language, panel, height, ...next })); } catch {}
+  }
+  const submit = useCallback(async (mode: "RUN" | "SUBMIT") => {
+    if (!member || !canSubmit || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const item = await api<{ id: string; verdict: Verdict; version: number }>("/submissions", { method: "POST", body: JSON.stringify({
+        problemSlug: slug, contestSlug, language, mode, source: value, requestKey: crypto.randomUUID(),
+        ...(mode === "RUN" && custom ? { stdin: input } : {}),
+      }) });
+      currentResult.current = item.id;
+      setResult(item);
+      setOutput("results");
+      toast(mode === "RUN" ? "Run queued" : "Submission queued");
+    } catch (error) { toast(error instanceof Error ? error.message : "Could not queue code", true); }
+    finally { busyRef.current = false; setBusy(false); }
+  }, [canSubmit, contestSlug, custom, input, language, member, slug, toast, value]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.repeat) {
+        event.preventDefault();
+        void submit(event.shiftKey ? "RUN" : "SUBMIT");
+      }
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [submit]);
+
+  useEffect(() => {
+    const item = query.data;
+    if (item && item.id === currentResult.current && finalVerdict(item.verdict) && lastToast.current !== item.id) {
+      lastToast.current = item.id;
+      toast(`Execution ${item.verdict.toLowerCase().replaceAll("_", " ")}`, item.verdict !== "ACCEPTED");
+    }
+  }, [query.data, toast]);
+
+  const chosen = samples[sample];
+  return <div className="workspace" style={{ "--statement-width": `${panel}%`, "--editor-height": `${height}px` } as React.CSSProperties}>
+    <section className="workspace-panel statement-panel">
+      <div className="workspace-tabs"><button onClick={() => setTab("statement")} aria-pressed={tab === "statement"}>Description</button>{editorial && <button onClick={() => setTab("editorial")} aria-pressed={tab === "editorial"}>Editorial</button>}{!contestSlug && <Link href={`/problems/${slug}/discussion`}>Discussion <ArrowUpRight size={13}/></Link>}</div>
+      <div className="statement-content">{tab === "editorial" ? editorial : statement}</div>
+    </section>
+    <label className="workspace-resize"><span className="sr-only">Description pane width</span><input aria-label="Description pane width" type="range" min="25" max="72" value={panel} onChange={(event) => { const next = Number(event.target.value); setPanel(next); remember({ panel: next }); }}/></label>
+    <div className="workspace-right">
+      <section className="workspace-panel">
+        <div className="editor-toolbar row between"><div className="row"><Code2 size={17}/><strong>Code</strong><label><span className="sr-only">Language</span><select value={language} onChange={(event) => { const next = event.target.value as Language; setLanguage(next); remember({ language: next }); }}>{languageIds.map((id) => <option key={id} value={id}>{languages[id].label}</option>)}</select></label></div><button className="icon-button" title="Format document" aria-label="Format code" onClick={() => setFormat((count) => count + 1)}><AlignLeft size={17}/></button></div>
+        <Monaco value={value} update={(next) => {
+          const updated = { ...drafts, [language]: next }; setDrafts(updated); remember({ drafts: updated });
+        }} language={languages[language].monaco} theme={theme} format={format}/>
+        <div className="editor-toolbar row between">
+          <label className="row">Editor height<input type="range" aria-label="Editor height" min="230" max="650" value={height} onChange={(event) => { const next = Number(event.target.value); setHeight(next); remember({ height: next }); }}/></label>
+          {member ? <div className="row"><Button variant="outline" size="small" title="Ctrl or Cmd + Shift + Enter" onClick={() => void submit("RUN")} disabled={busy || !canSubmit}><Play size={15}/> Run</Button><Button size="small" title="Ctrl or Cmd + Enter" onClick={() => void submit("SUBMIT")} disabled={busy || !canSubmit}><Send size={14}/> Submit</Button></div> : <Button asChild size="small"><Link href="/sign-in">Sign in to run code</Link></Button>}
+        </div>
+      </section>
+      <section className="workspace-panel">
+        <div className="workspace-tabs"><button aria-pressed={output === "cases"} onClick={() => setOutput("cases")}>Test cases</button><button aria-pressed={output === "results"} onClick={() => setOutput("results")}>Execution result</button></div>
+        <div className="test-content">
+          {output === "cases" ? <div className="stack"><div className="row">{samples.map((test, index) => <Button variant="outline" size="small" key={test.ordinal} aria-pressed={!custom && sample === index} onClick={() => { setSample(index); setCustom(false); }}>Case {test.ordinal}</Button>)}<Button variant="outline" size="small" aria-pressed={custom} onClick={() => setCustom(true)}>Custom input</Button></div>
+            {custom ? <label>Standard input<textarea className="mono" value={input} onChange={(event) => setInput(event.target.value)} rows={4}/></label> : chosen ? <><label>Input<pre className="case-code">{chosen.input}</pre></label><label>Expected output<pre className="case-code">{chosen.expected}</pre></label></> : <p className="muted">No public test cases.</p>}
+          </div> : query.data ? <ExecutionResults item={query.data}/> : result ? <div className="row between"><SubmissionStatus verdict={result.verdict}/>{query.isError && <button className="text-action" onClick={() => void query.refetch()}>Retry status</button>}</div> : <p className="muted">Run your code to see the result here.</p>}
+        </div>
+      </section>
+    </div>
+  </div>;
+}
