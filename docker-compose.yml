@@ -1,0 +1,136 @@
+name: codenothic
+x-app-build: &app-build
+  context: .
+  args:
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
+    NEXT_PUBLIC_GATEWAY_URL: ${NEXT_PUBLIC_GATEWAY_URL:-http://localhost:4001}
+x-db-env: &db-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-codenothic}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-codenothic}
+  DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-12}
+x-redis-env: &redis-env
+  REDIS_URL: redis://redis:6379
+services:
+  postgres:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-codenothic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-codenothic}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [data]
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [data]
+    restart: unless-stopped
+  migrate:
+    build:
+      <<: *app-build
+      target: services
+    command: ["npm", "run", "db:deploy"]
+    environment: *db-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+  web:
+    build:
+      <<: *app-build
+      target: web
+    environment:
+      <<: [*db-env, *redis-env]
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      CLERK_ISSUER: ${CLERK_ISSUER:-}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
+      CLERK_WEBHOOK_SIGNING_SECRET: ${CLERK_WEBHOOK_SIGNING_SECRET:-}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
+      REALTIME_SECRET: ${REALTIME_SECRET:?Set REALTIME_SECRET}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [front, data]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  worker:
+    build:
+      <<: *app-build
+      target: services
+    command: ["npm", "run", "worker"]
+    environment:
+      <<: [*db-env, *redis-env]
+      JUDGE_URL: ${COMPOSE_JUDGE_URL:-http://judge:4002}
+      JUDGE_TOKEN: ${JUDGE_TOKEN:?Set JUDGE_TOKEN}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      RATING_K_FACTOR: ${RATING_K_FACTOR:-32}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks: [data, execution]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  gateway:
+    build:
+      <<: *app-build
+      target: services
+    command: ["npm", "run", "gateway"]
+    environment:
+      <<: *redis-env
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      REALTIME_SECRET: ${REALTIME_SECRET:?Set REALTIME_SECRET}
+      GATEWAY_PORT: 4001
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports: ["127.0.0.1:4001:4001"]
+    networks: [front, data]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  judge:
+    build:
+      <<: *app-build
+      target: services
+    command: ["npm", "run", "judge"]
+    environment:
+      JUDGE_TOKEN: ${JUDGE_TOKEN:?Set JUDGE_TOKEN}
+      JUDGE_IMAGE: ${JUDGE_IMAGE:-codenothic-sandbox:local}
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JUDGE_PORT: 4002
+    group_add: ["${JUDGE_DOCKER_GID:-998}"]
+    volumes:
+      - type: bind
+        source: ${JUDGE_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+    networks: [execution]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+networks:
+  front:
+  data:
+    internal: true
+  execution:
+    internal: true
+volumes:
+  postgres_data:
+  redis_data:

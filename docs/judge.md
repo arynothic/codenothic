@@ -1,0 +1,19 @@
+# Judge operation
+
+Install the current production release of [gVisor](https://gvisor.dev/docs/user_guide/install/) on a dedicated Linux judge host. Register its Docker runtime as `runsc`. Build the toolchain image on the same Docker daemon and set `JUDGE_IMAGE` to the image tag or, in production, an immutable digest.
+
+```sh
+docker build -f services/judge/Dockerfile.sandbox -t codenothic-sandbox:local services/judge
+docker info --format '{{json .Runtimes}}'
+stat -c '%g' /var/run/docker.sock
+```
+
+Configure the resulting socket group ID as `JUDGE_DOCKER_GID` for local Compose. The judge service is the only control process with daemon access. In production its daemon should belong to an isolated judge host with no network route or credentials to stores or general application infrastructure. Expose the private HTTPS execution API to workers only. Pass its bearer secret through your secret manager. The local Compose layout uses a single development host.
+
+Every case starts in a fresh gVisor container. Its root filesystem is read-only, the work and temporary directories are size-limited tmpfs mounts, and networking is disabled. The root supervisor in the sandbox only has the capabilities needed to drop the toolchain and program to UID 10001, which cannot access the supervisor or its output file descriptors. PID and CPU limits, a cgroup memory ceiling, a wall-clock deadline, output limits and process file limits apply. Compilation starts with a dedicated preflight. Each case recompiles in its fresh sandbox to keep compiler artifacts out of the host. The daemon and runtime versions, kernel, image, cgroup OOM reporting and network restrictions require validation on the deployment host.
+
+Output comparison is whitespace-token exact. The worker stores outward-facing metadata for hidden tests and suppresses their stdout and diagnostics. The execution service never receives expected output. Container cleanup runs after each invocation and a labeled sweeper removes stale instances.
+
+The worker retries infrastructure failures with exponential backoff. PostgreSQL keeps queued work through Redis interruptions. The outbox dispatcher uses stable BullMQ job IDs, and reconciliation recovers old unfinished submissions if the Redis queue was reset. Terminal transactions compare-and-swap the submission version before storing statistics and events.
+
+Useful checks are `GET /health` inside the judge network, worker logs, queue depth and the age of queued submissions. A healthy judge endpoint requires both the configured image and the explicit gVisor runtime.

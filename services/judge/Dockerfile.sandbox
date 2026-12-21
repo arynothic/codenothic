@@ -1,0 +1,12 @@
+FROM golang:1.25-bookworm AS go
+FROM node:24-bookworm-slim AS node
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends g++ openjdk-17-jdk-headless python3 ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 sandbox && useradd -u 10001 -g 10001 -M sandbox && mkdir /work
+COPY --from=go /usr/local/go /usr/local/go
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/go/bin/go /usr/local/bin/go && ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && npm install -g esbuild@0.25.12 && npm cache clean --force
+COPY sandbox.py /sandbox.py
+ENTRYPOINT ["/usr/bin/python3", "-I", "/sandbox.py"]

@@ -7,7 +7,7 @@ export function redisConnection(worker = false) {
   if (!url) throw new Error("REDIS_URL is required");
   const connection = new Redis(url, {
     maxRetriesPerRequest: worker ? null : 1,
-    enableOfflineQueue: worker,
+    enableOfflineQueue: true,
     connectTimeout: 3000,
   });
   connection.on("error", (error) => console.error("Redis connection", error.message));

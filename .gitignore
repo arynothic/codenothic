@@ -11,3 +11,6 @@ src/generated/
 .codenothic-history/
 
 /public/monaco/
+
+__pycache__/
+*.pyc
