@@ -1,0 +1,148 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            npm install
+          fi
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  judge:
+    name: Judge, queue and gateway integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: codenothic
+          POSTGRES_PASSWORD: ephemeral-ci-db
+          POSTGRES_DB: codenothic
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U codenothic -d codenothic"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      APP_ORIGIN: http://127.0.0.1:3000
+      TEST_APP_URL: http://127.0.0.1:3000
+      JUDGE_URL: http://127.0.0.1:4002
+      JUDGE_IMAGE: codenothic-sandbox:ci
+      JUDGE_CONCURRENCY: 4
+      TEST_GATEWAY_URL: http://127.0.0.1:4001
+      TEST_JUDGE_STACK: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            npm install
+          fi
+      - name: Install gVisor
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: |
+          curl --fail --silent --show-error --location https://gvisor.dev/archive.key | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          printf 'deb [arch=%s signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main\n' "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e 'has("runsc")'
+          docker start "$POSTGRES_CONTAINER" "$REDIS_CONTAINER"
+          for service in "$POSTGRES_CONTAINER" "$REDIS_CONTAINER"; do
+            for attempt in {1..30}; do
+              if [[ "$(docker inspect --format '{{.State.Health.Status}}' "$service")" == healthy ]]; then
+                break
+              fi
+              sleep 1
+            done
+            [[ "$(docker inspect --format '{{.State.Health.Status}}' "$service")" == healthy ]]
+          done
+          postgres_address="$(docker port "$POSTGRES_CONTAINER" 5432/tcp | sed -n '1s/.*://p')"
+          redis_address="$(docker port "$REDIS_CONTAINER" 6379/tcp | sed -n '1s/.*://p')"
+          printf 'DATABASE_URL=postgresql://codenothic:ephemeral-ci-db@127.0.0.1:%s/codenothic\nREDIS_URL=redis://127.0.0.1:%s\n' "$postgres_address" "$redis_address" >>"$GITHUB_ENV"
+      - name: Build the sandbox image
+        run: docker build -f services/judge/Dockerfile.sandbox -t "$JUDGE_IMAGE" services/judge
+      - run: npx prisma generate
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - run: npx playwright install --with-deps chromium
+      - name: Run the live stack checks
+        run: |
+          export JUDGE_TOKEN="$(openssl rand -hex 32)"
+          export REALTIME_SECRET="$(openssl rand -hex 32)"
+          node --import tsx services/judge/index.ts >"$RUNNER_TEMP/codenothic-judge.log" 2>&1 &
+          judge_pid=$!
+          node --import tsx services/websocket/index.ts >"$RUNNER_TEMP/codenothic-gateway.log" 2>&1 &
+          gateway_pid=$!
+          node --import tsx workers/index.ts >"$RUNNER_TEMP/codenothic-worker.log" 2>&1 &
+          worker_pid=$!
+          node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 >"$RUNNER_TEMP/codenothic-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$judge_pid" "$gateway_pid" "$worker_pid" "$web_pid" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors "$JUDGE_URL/health"
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors "$TEST_GATEWAY_URL/health"
+          curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors "$TEST_APP_URL/api/v1/problems?perPage=1" >/dev/null
+          npm run test:integration -- tests/integration/judge-live.test.ts tests/integration/api.test.ts
+          npm run test:e2e -- --grep "browse the catalog"
+      - name: Show service logs after a failure
+        if: failure()
+        run: |
+          for service in judge gateway worker web; do
+            log="$RUNNER_TEMP/codenothic-$service.log"
+            if [[ -f "$log" ]]; then
+              cat "$log"
+            fi
+          done

@@ -36,6 +36,7 @@ def invoke(args, data, timeout, limit):
             resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
             resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
             resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+            resource.setrlimit(resource.RLIMIT_NPROC, (48, 48))
             os.setgroups([])
             os.setgid(UID)
             os.setuid(UID)

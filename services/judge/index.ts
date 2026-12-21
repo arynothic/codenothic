@@ -47,6 +47,15 @@ async function reapStale() {
   } catch (error) { console.error("Sandbox cleanup failed", error); }
 }
 
+async function oomKilled(name: string) {
+  try {
+    const { stdout } = await run("docker", ["inspect", "--format", "{{.State.OOMKilled}}", name], { timeout: 3000, env: dockerEnv });
+    return stdout.trim() === "true";
+  } catch {
+    return false;
+  }
+}
+
 async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionResult> {
   const name = `codenothic-${randomUUID()}`;
   activeNames.add(name);
@@ -78,15 +87,16 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
       child.once("close", resolve);
     }).finally(() => clearTimeout(timer));
     if (code !== 0) {
-      try {
-        const state = await run("docker", ["inspect", "--format", "{{.State.OOMKilled}}", name], { timeout: 3000, env: dockerEnv });
-        if (state.stdout.trim() === "true") return { ...infraError, verdict: job.compileOnly ? "COMPILATION_ERROR" : "MEMORY_LIMIT_EXCEEDED" };
-      } catch { /* The runtime can fail before a container is created. */ }
+      if (await oomKilled(name)) return { ...infraError, verdict: job.compileOnly ? "COMPILATION_ERROR" : "MEMORY_LIMIT_EXCEEDED" };
       return infraError;
     }
     if (clipped) return infraError;
     const result = executionResult.safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    return result.success ? result.data : infraError;
+    if (!result.success) return infraError;
+    if (!job.compileOnly && result.data.verdict === "RUNTIME_ERROR" && await oomKilled(name)) {
+      return { ...result.data, verdict: "MEMORY_LIMIT_EXCEEDED" };
+    }
+    return result.data;
   } catch (error) {
     console.error("Sandbox lifecycle failed", error);
     return infraError;

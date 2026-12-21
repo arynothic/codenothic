@@ -9,6 +9,7 @@ test("browse the catalog, filter, and open the practice workspace", async ({ pag
   await page.getByRole("link", { name: "Two Sum", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Two Sum/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in to run code" })).toBeVisible();
+  await expect(page.locator(".monaco-editor")).toBeVisible({ timeout: 15_000 });
 });
 
 test("sign in, run and submit real code, register, and view leaderboard", async ({ page }) => {

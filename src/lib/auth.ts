@@ -19,27 +19,31 @@ export const clerkIdentity = z.object({
 export async function syncIdentity(identity: z.infer<typeof clerkIdentity>, when?: Date) {
   const name = [identity.first_name, identity.last_name].filter(Boolean).join(" ") || identity.username || "Member";
   const data = { displayName: name.slice(0, 80), avatarUrl: identity.image_url ?? null };
-  const seen = when ?? new Date(identity.updated_at ?? 0);
-  const db = database();
-  await db.user.upsert({
-    where: { clerkId: identity.id },
-    update: {},
-    create: {
-      clerkId: identity.id, identityAt: seen,
-      profile: { create: { ...data, username: `member_${randomUUID().slice(0, 12)}` } },
-      statistics: { create: {} },
-    },
-  });
-  await db.$transaction(async (tx) => {
-    const changed = await tx.user.updateMany({
-      where: { clerkId: identity.id, disabledAt: null, OR: [{ identityAt: null }, { identityAt: { lt: seen } }] },
-      data: { identityAt: seen },
+  const seen = identity.updated_at === undefined ? when ?? new Date(0) : new Date(identity.updated_at);
+  return database().$transaction(async (tx) => {
+    const id = randomUUID();
+    const created = await tx.user.createMany({
+      data: { id, clerkId: identity.id, identityAt: seen },
+      skipDuplicates: true,
     });
-    if (changed.count) {
-      await tx.userProfile.updateMany({ where: { user: { clerkId: identity.id }, onboardedAt: null }, data });
+    if (created.count) {
+      await tx.userProfile.create({ data: { userId: id, ...data, username: `member_${id.replaceAll("-", "").slice(0, 16)}` } });
+      await tx.userStatistics.create({ data: { userId: id } });
+    } else {
+      const changed = await tx.user.updateMany({
+        where: { clerkId: identity.id, disabledAt: null, OR: [{ identityAt: null }, { identityAt: { lt: seen } }] },
+        data: { identityAt: seen },
+      });
+      if (changed.count) {
+        await tx.userProfile.updateMany({ where: { user: { clerkId: identity.id } }, data: { avatarUrl: data.avatarUrl } });
+        await tx.userProfile.updateMany({
+          where: { user: { clerkId: identity.id }, onboardedAt: null },
+          data: { displayName: data.displayName },
+        });
+      }
     }
+    return tx.user.findUnique({ where: { clerkId: identity.id }, include: { profile: true, statistics: true } });
   });
-  return db.user.findUnique({ where: { clerkId: identity.id }, include: { profile: true, statistics: true } });
 }
 
 export const currentUser = cache(async () => {

@@ -42,3 +42,17 @@ The linked GitHub repository is not required for local development.
 | Live API integration | Three cases skipped because no running test stack was available |
 
 The package registry and local server socket were unavailable in the implementation sandbox. The exact final dependency set could not be installed there, so generate the dependency lockfile and rerun the final build in an environment that can resolve the package registry. Live verdict and contest checks also require the configured Clerk, Redis, and gVisor services described above.
+
+## CI
+
+The [Verify workflow](../.github/workflows/verify.yml) runs a clean install, TypeScript, lint, unit and integration checks, and a production build. A separate job installs gVisor on a GitHub-hosted Linux runner, starts PostgreSQL and Redis, builds the sandbox image, and executes the live judge suite. It also starts the web app, checks the public API, and uses Playwright to browse, filter and open the seeded catalog. Service credentials are ephemeral. The workflow uses the standard GitHub Actions service container and Node setup conventions. [GitHub service container documentation](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers)
+
+The live suite runs all seven toolchains, checks compilation and runtime errors and deadlines, and exercises a real submission from the SQL outbox through BullMQ, gVisor, and a private gateway socket. It verifies that a second signed-in gateway identity receives no event for the owner's submission and cannot read the saved verdict. Hidden case output is checked in the persisted result. It registers two members for a rated event and verifies standings and settlement. It also checks concurrent identity provisioning and stale callback replay in PostgreSQL. The workflow does not provision a Clerk tenant. Run the Playwright registration and browser flow separately with a configured Clerk test application.
+
+To run the live suite with services already running, set `TEST_JUDGE_STACK=1`, `TEST_GATEWAY_URL`, `APP_ORIGIN`, the environment credentials from `.env.example`, and run:
+
+```sh
+npm run test:integration -- tests/integration/judge-live.test.ts
+```
+
+Use a freshly migrated and seeded test database. The workflow installs the runtime from the signed gVisor package repository. [gVisor installation guide](https://gvisor.dev/docs/user_guide/install/)

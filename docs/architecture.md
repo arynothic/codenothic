@@ -108,6 +108,8 @@ The Next.js application uses App Router server components for data-heavy pages. 
 3. If the local row is absent, the server fetches that verified subject from Clerk's backend and transactionally provisions its profile and statistics. Webhooks independently reconcile account lifecycle changes with authenticated requests.
 4. The database role and resource ownership govern privileged changes. Profile settings never grant roles. Suspension and Clerk deletion disable the local identity. Initial profile setup routes through onboarding.
 
+Clerk identity creation uses a unique insert in the same transaction as profile and statistics initialization. A first session request and a webhook retry can provision the same identity concurrently. Synchronization compares the identity's update timestamp before applying profile changes. Clerk continues to supply avatar updates after onboarding.
+
 ## Submission flow
 
 ```mermaid

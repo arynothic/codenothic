@@ -17,3 +17,5 @@ Output comparison is whitespace-token exact. The worker stores outward-facing me
 The worker retries infrastructure failures with exponential backoff. PostgreSQL keeps queued work through Redis interruptions. The outbox dispatcher uses stable BullMQ job IDs, and reconciliation recovers old unfinished submissions if the Redis queue was reset. Terminal transactions compare-and-swap the submission version before storing statistics and events.
 
 Useful checks are `GET /health` inside the judge network, worker logs, queue depth and the age of queued submissions. A healthy judge endpoint requires both the configured image and the explicit gVisor runtime.
+
+The supervisor also applies a per-user process limit inside the sandbox. The authority checks the daemon's OOM state when the sandbox or its child terminates unsuccessfully, including when the supervisor survives an OOM kill of the program.
