@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { Prisma, type NotificationKind } from "@/generated/prisma/client";
 import { addEvent } from "@/lib/events";
-import { calculateRatings, standings } from "@/features/contests/scoring";
+import { standings } from "@/features/contests/scoring";
+import { calculateRatings } from "@/features/leaderboard/rating";
 
 async function notifyMany(tx: Prisma.TransactionClient, items: { userId: string; title: string; href: string }[], kind: NotificationKind) {
   const now = new Date();

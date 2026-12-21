@@ -14,7 +14,8 @@ RUN npm run build
 
 FROM dependencies AS services
 COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=build --chown=node:node /app /app
+COPY --chown=node:node . .
+RUN ./node_modules/.bin/prisma generate
 USER node
 CMD ["npm", "run", "worker"]
 

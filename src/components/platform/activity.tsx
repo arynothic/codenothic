@@ -31,5 +31,16 @@ export function WeeklyActivity({ activity }: { activity: Day[] }) {
     return { label: day.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" }), value: days.get(dateKey(day)) ?? 0 };
   });
   const max = Math.max(1, ...counts.map((day) => day.value));
-  return <div className="week-chart" aria-label="Submissions per day this week">{counts.map((day) => <div key={day.label}><div title={`${day.label}: ${day.value}`} className="week-column"><span style={{ height: `${100 * day.value / max}%` }}/></div><small>{day.label}</small></div>)}</div>;
+  return <svg className="week-chart" viewBox="0 0 280 123" role="img" aria-label="Submissions per day this week">
+    {counts.map((day, index) => {
+      const x = 9 + index * 40;
+      const height = Math.max(2, 90 * day.value / max);
+      return <g key={day.label}>
+        <title>{day.label}: {day.value} submissions</title>
+        <rect x={x} y={5} width={22} height={90} rx={4} fill="var(--elevated)"/>
+        <rect x={x} y={95 - height} width={22} height={height} rx={4} fill="var(--accent-solid)"/>
+        <text x={x + 11} y={115} textAnchor="middle" fill="var(--secondary)" fontSize={10}>{day.label}</text>
+      </g>;
+    })}
+  </svg>;
 }

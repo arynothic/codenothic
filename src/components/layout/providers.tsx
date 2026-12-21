@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { ClerkProvider } from "@clerk/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CircleCheck, CircleAlert, X } from "lucide-react";
@@ -19,18 +20,18 @@ export function AppProviders({ children, clerkKey }: { children: ReactNode; cler
     window.setTimeout(() => close(id), 4200);
   }, [close]);
 
-  const content = <QueryClientProvider client={query}>
+  const content = <MotionConfig reducedMotion="user"><QueryClientProvider client={query}>
     <ToastContext.Provider value={toast}>
       {children}
       <div className="toast-stack" aria-live="polite">
-        {toasts.map((item) => <div key={item.id} className="toast">
+        <AnimatePresence initial={false}>{toasts.map((item) => <motion.div key={item.id} className="toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.18 }}>
           {item.error ? <CircleAlert size={18} className="error-text" /> : <CircleCheck size={18} className="success-text" />}
           <span>{item.message}</span>
           <button className="icon-button" aria-label="Dismiss notification" onClick={() => close(item.id)}><X size={15} /></button>
-        </div>)}
+        </motion.div>)}</AnimatePresence>
       </div>
     </ToastContext.Provider>
-  </QueryClientProvider>;
+  </QueryClientProvider></MotionConfig>;
 
   return clerkKey ? <ClerkProvider publishableKey={clerkKey} signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/dashboard" signUpFallbackRedirectUrl="/onboarding">{content}</ClerkProvider> : content;
 }

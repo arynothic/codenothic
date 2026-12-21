@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Check } from "lucide-react";
@@ -30,7 +31,7 @@ export function InboxPanel({ dropdown = false }: { dropdown?: boolean }) {
       await refetch();
     } catch (error) { toast(error instanceof Error ? error.message : "Action failed", true); }
   }
-  const contents = <div className="inbox-content">
+  const contents = <motion.div className="inbox-content" layout="position">
     <div className="row between"><strong>Notifications</strong><button className="text-action" onClick={() => void read()} disabled={!query.data?.unread}>Mark all as read</button></div>
     {query.isPending ? <p className="muted">Loading notifications…</p> : query.isError ? <p className="error-text">Could not load notifications.</p> : null}
     {query.data?.items.length === 0 && <EmptyState kind="submissions" title="You’re all caught up" />}
@@ -42,7 +43,7 @@ export function InboxPanel({ dropdown = false }: { dropdown?: boolean }) {
       {cursor && <button className="text-action" onClick={() => setCursor(undefined)}>Newest</button>}
       {query.data?.nextCursor && <button className="text-action" onClick={() => setCursor(query.data.nextCursor ?? undefined)}>Older</button>}
     </div>}
-  </div>;
+  </motion.div>;
   if (!dropdown) return contents;
   return <details className="inbox-dropdown"><summary className="icon-button" aria-label={`Notifications${query.data?.unread ? `, ${query.data.unread} unread` : ""}`}><Bell size={17}/>{Boolean(query.data?.unread) && <i/>}</summary>{contents}</details>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -21,11 +22,11 @@ export type Snapshot = {
 };
 
 export function ExecutionResults({ item }: { item: Snapshot }) {
-  return <div className="stack" aria-live="polite">
+  return <motion.div className="stack" aria-live="polite" data-submission-id={item.id} key={item.version} initial={{ opacity: 0.65 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
     <div className="row"><SubmissionStatus verdict={item.verdict}/>{item.timeMs !== null && <span className="chip mono">{item.timeMs} ms</span>}{item.memoryKb !== null && <span className="chip mono">{(item.memoryKb / 1024).toFixed(1)} MiB</span>}</div>
     {item.diagnostic && <pre className="case-code">{item.diagnostic}</pre>}
     {item.results?.map((test) => <div className="result-case" key={test.ordinal}><div className="row between"><strong>{test.visible ? `Case ${test.ordinal}` : `Hidden case ${test.ordinal}`}</strong><SubmissionStatus verdict={test.verdict}/></div>{test.visible && test.output !== null && <pre className="case-code">{test.output || "(empty output)"}</pre>}{test.visible && test.diagnostic && <pre className="case-code">{test.diagnostic}</pre>}</div>)}
-  </div>;
+  </motion.div>;
 }
 
 export function Workspace({ slug, contestSlug, member, canSubmit, samples, starter, statement, editorial }: {
@@ -114,7 +115,22 @@ export function Workspace({ slug, contestSlug, member, canSubmit, samples, start
       <div className="workspace-tabs"><button onClick={() => setTab("statement")} aria-pressed={tab === "statement"}>Description</button>{editorial && <button onClick={() => setTab("editorial")} aria-pressed={tab === "editorial"}>Editorial</button>}{!contestSlug && <Link href={`/problems/${slug}/discussion`}>Discussion <ArrowUpRight size={13}/></Link>}</div>
       <div className="statement-content">{tab === "editorial" ? editorial : statement}</div>
     </section>
-    <label className="workspace-resize"><span className="sr-only">Description pane width</span><input aria-label="Description pane width" type="range" min="25" max="72" value={panel} onChange={(event) => { const next = Number(event.target.value); setPanel(next); remember({ panel: next }); }}/></label>
+    <div className="workspace-resize" role="separator" tabIndex={0} aria-label="Description pane width" aria-orientation="vertical"
+      aria-valuemin={25} aria-valuemax={72} aria-valuenow={panel}
+      onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const area = event.currentTarget.parentElement?.getBoundingClientRect();
+        if (!area) return;
+        const next = Math.max(25, Math.min(72, Math.round((event.clientX - area.left) * 100 / area.width)));
+        setPanel(next); remember({ panel: next });
+      }}
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? 25 : event.key === "End" ? 72 : Math.max(25, Math.min(72, panel + (event.key === "ArrowRight" ? 2 : -2)));
+        setPanel(next); remember({ panel: next });
+      }}/>
     <div className="workspace-right">
       <section className="workspace-panel">
         <div className="editor-toolbar row between"><div className="row"><Code2 size={17}/><strong>Code</strong><label><span className="sr-only">Language</span><select value={language} onChange={(event) => { const next = event.target.value as Language; setLanguage(next); remember({ language: next }); }}>{languageIds.map((id) => <option key={id} value={id}>{languages[id].label}</option>)}</select></label></div><button className="icon-button" title="Format document" aria-label="Format code" onClick={() => setFormat((count) => count + 1)}><AlignLeft size={17}/></button></div>

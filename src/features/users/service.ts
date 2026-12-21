@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addEvent } from "@/lib/events";
 import { database } from "@/lib/db";
 
 const webUrl = z.url({ protocol: /^https?$/ }).max(320).or(z.literal(""));
@@ -10,9 +11,14 @@ export const profileInput = z.object({
 });
 
 export async function updateProfile(userId: string, data: z.infer<typeof profileInput>) {
-  return database().userProfile.update({
-    where: { userId },
-    data: { ...data, website: data.website || null, github: data.github || null, onboardedAt: new Date() },
+  return database().$transaction(async (tx) => {
+    const current = await tx.userProfile.findUniqueOrThrow({ where: { userId }, select: { onboardedAt: true } });
+    const profile = await tx.userProfile.update({
+      where: { userId },
+      data: { ...data, website: data.website || null, github: data.github || null, onboardedAt: current.onboardedAt ?? new Date() },
+    });
+    await addEvent(tx, "leaderboard:updated", null, { scope: "global" });
+    return profile;
   });
 }
 

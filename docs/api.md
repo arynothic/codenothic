@@ -27,3 +27,9 @@ Success responses are `{"data": ...}`. Errors are `{"error":{"code":"...","messa
 Submission mutations accept `problemSlug`, `language`, `source`, `mode`, optional `stdin` for custom runs, and optional `contestSlug` for contest submissions. They return HTTP 202. The client can send an idempotency UUID to safely retry.
 
 Events use `subject:action` names, UTC timestamps, a durable event ID and an owner or public scope. Submission events carry a monotonically increasing version and a redacted status snapshot. The gateway automatically joins a server-derived user room after ticket verification. It never accepts a client-supplied user or private room ID. On reconnect the client reads PostgreSQL-backed state, and when disconnected it polls with capped exponential backoff until a terminal verdict.
+
+List filters for `GET /problems` are `q`, `difficulty`, `topic`, `company`, `acceptance`, `status`, `sort`, `saved`, `page`, and `perPage`. Difficulty values use `EASY`, `MEDIUM`, or `HARD`. Sort values are `number`, `difficulty`, and `acceptance`. Personal filters require an authenticated member. Submission and notification histories accept a `cursor` and return a `nextCursor`.
+
+Leaderboard filters are `scope` and `page`. Set `scope=contest` with the `contest` slug for standings. Contests expose their problem set after the start to registered participants. Completed contests expose the set for review. Private tests and reference solutions are available in the authorized admin workbench.
+
+Versioned administrator mutations are under `problems`, `contests`, `editorials`, and `moderation`. Problem edits require the problem ID and `expectedRevision`. Contest saves require ISO timestamps with a timezone offset and the ordered problem set. Discussion interaction payloads specify an action of `comment`, `like`, `bookmark`, or `report`; likes and bookmarks include the desired `active` boolean.

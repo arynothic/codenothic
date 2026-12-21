@@ -7,3 +7,5 @@ Light uses white, #FAFAFA and #F4F4F5. Dark uses #09090B, #111113 and #18181B. B
 ## Workspace behavior
 
 Monaco assets are served from the application origin and copied from the pinned package at install. A text editor is available while Monaco starts or if the asset fails to load. Language and source drafts are stored locally by problem and contest. The horizontal workspace split and editor height have keyboard-accessible handles. Editor formatting delegates to Monaco's active language provider. Ctrl or Cmd + Enter submits, while adding Shift runs the code.
+
+Framer Motion animates platform page entry, toast presence, verdict changes and leaderboard row movement. Its global configuration follows the OS reduced-motion preference. Native dialogs, disclosure panels and empty/loading states use CSS transitions and semantic browser controls. Profile and onboarding forms use React Hook Form and the API validates the submitted profile with Zod.

@@ -44,7 +44,7 @@ def invoke(args, data, timeout, limit):
             preexec_fn=restrict, start_new_session=True, env={
                 "PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(WORK),
                 "TMPDIR": "/tmp", "LANG": "C.UTF-8", "GOMAXPROCS": "1",
-                "GOTOOLCHAIN": "local", "GOPROXY": "off", "GOCACHE": "/tmp/go-cache",
+                "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOPROXY": "off", "GOCACHE": "/tmp/go-cache",
             })
         deadline = start + timeout
         timed_out = False

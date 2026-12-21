@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  experimental: { useTypeScriptCli: false, webpackBuildWorker: false, workerThreads: true },
   serverExternalPackages: ["pg", "ioredis", "bullmq"],
   async headers() {
     return [{

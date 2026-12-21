@@ -154,7 +154,7 @@ textarea { resize:vertical }
 .auth-notice { width:min(360px,100%); display:grid; gap:8px }
 .auth-notice a { color:var(--accent) }
 .toast-stack { position:fixed; z-index:10; right:20px; bottom:20px; display:grid; gap:6px; width:min(370px,calc(100% - 40px)) }
-.toast { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow); animation:enter .2s ease-out }
+.toast { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow) }
 .toast span { flex:1 }
 .loading-skeleton { display:grid; gap:12px; padding-block:50px }
 .loading-skeleton div { height:54px; background:var(--elevated); border-radius:8px; animation:pulse 1.5s ease-in-out infinite alternate }
@@ -219,9 +219,7 @@ a.line-item:hover { color:var(--accent) }
 .heat-map { display:grid; grid-template-rows:repeat(7,10px); grid-auto-flow:column; grid-auto-columns:10px; gap:3px; width:max-content }
 .heat-cell { width:10px; height:10px; border-radius:2px; background:var(--elevated) }
 .heat-1 { background:#245443 } .heat-2 { background:#297958 } .heat-3 { background:#2ba774 } .heat-4 { background:#41d39a }
-.week-chart { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; text-align:center; color:var(--secondary); padding:10px 0 }
-.week-column { height:100px; background:var(--elevated); display:flex; align-items:flex-end; border-radius:5px; overflow:hidden }
-.week-column span { background:var(--accent-solid); min-height:2px; width:100% }
+.week-chart { display:block; width:100%; max-width:420px; height:auto; margin:auto }
 .form-card { max-width:650px }
 .profile-header { align-items:flex-start }
 .avatar { width:60px; height:60px; display:grid; flex:none; place-items:center; border-radius:13px; background:var(--accent-tint) center/cover; color:var(--accent) }
@@ -244,8 +242,9 @@ a.line-item:hover { color:var(--accent) }
 .workspace-tabs button,.workspace-tabs a { white-space:nowrap; display:inline-flex; gap:5px; align-items:center; color:var(--secondary); font-size:12px; background:transparent; padding:10px 0; border:0; border-bottom:2px solid transparent }
 .workspace-tabs [aria-pressed="true"] { color:var(--text); border-bottom-color:var(--accent) }
 .workspace-tabs a:hover,.workspace-tabs button:hover { color:var(--accent) }
-.workspace-resize { position:relative; padding:0; display:block; height:100%; min-height:240px; }
-.workspace-resize input { writing-mode:vertical-lr; direction:ltr; position:absolute; margin:0; top:10px; left:1px; width:10px; height:130px; cursor:ns-resize; }
+.workspace-resize { position:relative; display:block; align-self:stretch; min-height:240px; cursor:col-resize; touch-action:none }
+.workspace-resize::after { content:""; position:absolute; top:48%; left:4px; width:4px; height:36px; border-radius:4px; background:var(--border); transition:background .18s }
+.workspace-resize:hover::after,.workspace-resize:focus-visible::after { background:var(--accent) }
 .statement-content { padding:18px; overflow:auto; max-height:calc(100vh - 165px); min-height:420px; }
 .statement-content h1 { font-size:27px; margin:13px 0 }
 .statement-content h2 { font-size:17px; margin:0 0 7px }
@@ -269,7 +268,7 @@ a.line-item:hover { color:var(--accent) }
 .editor-loading { background:var(--elevated); animation:pulse 1s alternate infinite }
 .monaco-holder,.editor-fallback { width:100%; height:100% }
 .editor-fallback { resize:none; font-family:var(--mono); font-size:14px; border:0!important; border-radius:0!important; padding:14px!important; }
-.test-content { padding:13px }
+.test-content { padding:13px; min-height:110px; resize:vertical; overflow:auto }
 .status-label { font-size:12px; text-transform:capitalize; display:inline-flex; align-items:center; gap:5px; font-weight:650 }
 .pending-text { color:var(--amber) }.spin { animation:spin 1s linear infinite }
 @keyframes spin { to { transform:rotate(360deg) } }

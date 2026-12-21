@@ -69,8 +69,9 @@ export function route<Args extends [Request, ...unknown[]]>(handler: (...args: A
         return failure(400, "VALIDATION", error.issues.map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(" — ")).join(". "));
       }
       if (error instanceof ApiError) return failure(error.status, error.code, error.message);
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        return failure(409, "CONFLICT", "A record with these details already exists.");
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2002") return failure(409, "CONFLICT", "A record with these details already exists.");
+        if (error.code === "P2025") return failure(404, "NOT_FOUND", "Record not found.");
       }
       console.error("API request failed", error);
       return failure(500, "INTERNAL", "Something went wrong. Try again.");

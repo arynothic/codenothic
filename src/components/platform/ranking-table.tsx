@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -31,11 +32,11 @@ export function RankingTable({ scope, contest, initial, pager = true }: { scope:
   return <>
     <div className="card table-card">{rows.length ? <table>
       <thead><tr><th>Rank</th><th>Developer</th><th>Rating</th><th>Solved</th>{scope === "contest" && <><th>Score</th><th>Penalty</th></>}<th>Rank change</th></tr></thead>
-      <tbody>{rows.map((item) => <tr key={item.username}>
+      <tbody>{rows.map((item) => <motion.tr key={item.username} layout="position" initial={{ opacity: 0.8 }} animate={{ opacity: 1 }} transition={{ duration: 0.17 }}>
         <td className="mono">#{item.rank}</td><td><Link href={`/users/${item.username}`} className="table-title">{item.displayName}</Link><small className="ranking-handle">@{item.username}</small></td>
         <td className="mono">{item.rating}</td><td className="mono">{item.solved}</td>{scope === "contest" && <><td className="mono">{item.score}</td><td className="mono">{item.penalty}</td></>}
         <td>{item.change ? <span className={`row mono ${item.change > 0 ? "success-text" : "error-text"}`}>{item.change > 0 ? <ArrowUp size={14}/> : <ArrowDown size={14}/>} {Math.abs(item.change)}</span> : <Minus className="muted" size={14} aria-label="No recorded rank change"/>}</td>
-      </tr>)}</tbody>
+      </motion.tr>)}</tbody>
     </table> : <EmptyState kind="leaderboard" title="No rankings yet" description="Rankings appear as activity is recorded."/>}</div>
     {pager && <nav className="pagination" aria-label="Leaderboard pages">{page > 1 && <Button asChild size="small" variant="outline"><Link href={`/leaderboard?${params(page - 1)}`}>Previous</Link></Button>}<span>Page {page}</span>{query.data.hasMore && <Button asChild size="small" variant="outline"><Link href={`/leaderboard?${params(page + 1)}`}>Next</Link></Button>}</nav>}
   </>;
