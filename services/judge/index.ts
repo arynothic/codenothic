@@ -70,10 +70,14 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
       "--tmpfs=/work:rw,exec,nodev,nosuid,size=32m,mode=0755",
       "--tmpfs=/tmp:rw,noexec,nodev,nosuid,size=128m,mode=1777",
       "--user=0:0", image!,
-    ], { env: dockerEnv, stdio: ["pipe", "pipe", "ignore"] });
+    ], { env: dockerEnv, stdio: ["pipe", "pipe", "pipe"] });
     const chunks: Buffer[] = [];
     let bytes = 0;
     let clipped = false;
+    let errors = "";
+    child.stderr.setEncoding("utf8").on("data", (value: string) => {
+      errors += value.slice(0, Math.max(0, 4096 - errors.length));
+    });
     child.stdout.on("data", (value: Buffer) => {
       bytes += value.length;
       if (bytes <= 600_000) chunks.push(value);
@@ -88,11 +92,18 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
     }).finally(() => clearTimeout(timer));
     if (code !== 0) {
       if (await oomKilled(name)) return { ...infraError, verdict: job.compileOnly ? "COMPILATION_ERROR" : "MEMORY_LIMIT_EXCEEDED" };
+      console.error("Sandbox container exited unsuccessfully", { name, code, errors });
       return infraError;
     }
-    if (clipped) return infraError;
+    if (clipped) {
+      console.error("Sandbox supervisor response exceeded its size limit", { name });
+      return infraError;
+    }
     const result = executionResult.safeParse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (!result.success) return infraError;
+    if (!result.success || result.data.verdict === "INTERNAL_ERROR") {
+      console.error("Sandbox supervisor did not complete execution", { name, errors });
+      return infraError;
+    }
     if (!job.compileOnly && result.data.verdict === "RUNTIME_ERROR" && await oomKilled(name)) {
       return { ...result.data, verdict: "MEMORY_LIMIT_EXCEEDED" };
     }

@@ -5,10 +5,12 @@ import resource
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
-WORK = Path("/work/job")
+WORK_ROOT = Path("/work")
+WORK = WORK_ROOT / "job"
 UID = 10001
 
 TOOLCHAINS = {
@@ -24,10 +26,33 @@ TOOLCHAINS = {
 def result(verdict, output="", diagnostic="", elapsed=None, memory=None):
     return dict(verdict=verdict, output=output, diagnostic=diagnostic, timeMs=elapsed, memoryKb=memory)
 
+def stage_source(filename, source):
+    # The compiler can create artifacts here. The sticky bit protects the
+    # supervisor-owned source, which remains readable by the compiler.
+    WORK.mkdir(mode=0o700)
+    path = WORK / filename
+    path.write_text(source, encoding="utf-8")
+    path.chmod(0o644)
+    WORK.chmod(0o1777)
+
+def stop_process_group(pid):
+    # Signal as the subprocess uid and retain the supervisor's saved uid.
+    supervisor_uid = os.geteuid()
+    os.seteuid(UID)
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    finally:
+        os.seteuid(supervisor_uid)
+
 def invoke(args, data, timeout, limit):
-    # The supervisor opens independent anonymous files. The submitted process only
-    # inherits stdin/stdout/stderr, with a different uid from the supervisor.
-    with open("/work/stdin", "w+b") as stdin, open("/work/stdout", "w+b") as stdout, open("/work/stderr", "w+b") as stderr:
+    # Only the stdio file descriptors are inherited by the restricted process.
+    with (
+        tempfile.TemporaryFile(dir=WORK_ROOT) as stdin,
+        tempfile.TemporaryFile(dir=WORK_ROOT) as stdout,
+        tempfile.TemporaryFile(dir=WORK_ROOT) as stderr,
+    ):
         stdin.write(data.encode())
         stdin.seek(0)
         def restrict():
@@ -56,10 +81,7 @@ def invoke(args, data, timeout, limit):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 timed_out = True
-                try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                stop_process_group(child.pid)
                 _, status, usage = os.wait4(child.pid, 0)
                 break
             time.sleep(min(0.005, remaining))
@@ -71,11 +93,7 @@ def invoke(args, data, timeout, limit):
 
 def main(request):
     filename, compiler, command = TOOLCHAINS[request["language"]]
-    WORK.mkdir(mode=0o700)
-    os.chown(WORK, UID, UID)
-    path = WORK / filename
-    path.write_text(request["source"], encoding="utf-8")
-    os.chown(path, UID, UID)
+    stage_source(filename, request["source"])
     if request["compileOnly"]:
         code, timed_out, _, diagnostic, _, _ = invoke(compiler, "", 25, 16 * 1024 * 1024)
         if code:
@@ -95,7 +113,9 @@ def main(request):
         return result("RUNTIME_ERROR", output, diagnostic or f"Program exited with status {code}.", elapsed, memory)
     return result("ACCEPTED", output, diagnostic, elapsed, memory)
 
-try:
-    print(json.dumps(main(json.load(sys.stdin)), ensure_ascii=True), flush=True)
-except Exception:
-    print(json.dumps(result("INTERNAL_ERROR", diagnostic="Sandbox runner failed.")), flush=True)
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(json.load(sys.stdin)), ensure_ascii=True), flush=True)
+    except Exception as error:
+        print(f"Sandbox supervisor failed: {type(error).__name__}, errno={getattr(error, 'errno', None)}", file=sys.stderr, flush=True)
+        print(json.dumps(result("INTERNAL_ERROR", diagnostic="Sandbox runner failed.")), flush=True)

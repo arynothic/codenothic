@@ -19,3 +19,5 @@ The worker retries infrastructure failures with exponential backoff. PostgreSQL 
 Useful checks are `GET /health` inside the judge network, worker logs, queue depth and the age of queued submissions. A healthy judge endpoint requires both the configured image and the explicit gVisor runtime.
 
 The supervisor also applies a per-user process limit inside the sandbox. The authority checks the daemon's OOM state when the sandbox or its child terminates unsuccessfully, including when the supervisor survives an OOM kill of the program.
+
+The supervisor stages source in a sticky sandbox work directory and uses anonymous files for child I/O. It can signal a timed-out process group as the restricted user. This design uses the same limited `SETUID` and `SETGID` capabilities for both setup and cleanup. Docker and supervisor diagnostics appear in private service logs when a launch fails. [Linux capability semantics](https://man7.org/linux/man-pages/man7/capabilities.7.html)

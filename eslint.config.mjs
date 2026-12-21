@@ -1,8 +1,19 @@
 import next from "eslint-config-next/core-web-vitals";
 import typescript from "eslint-config-next/typescript";
 
-export default [
-  { ignores: [".next/**", "src/generated/**", "coverage/**", "playwright-report/**", "next-env.d.ts"] },
+const config = [
+  {
+    ignores: [
+      ".next/**",
+      "public/monaco/**",
+      "src/generated/**",
+      "coverage/**",
+      "playwright-report/**",
+      "next-env.d.ts",
+    ],
+  },
   ...next,
   ...typescript,
 ];
+
+export default config;

@@ -8,7 +8,8 @@ import { api } from "@/lib/client-api";
 
 type Event = z.infer<typeof liveEventSchema>;
 type Listener = (event: Event) => void;
-const connection = createContext({ connected: false, subscribe: (_listener: Listener): (() => void) => () => {} });
+type Connection = { connected: boolean; subscribe: (listener: Listener) => () => void };
+const connection = createContext<Connection>({ connected: false, subscribe: () => () => {} });
 
 export function Realtime({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [connected, setConnected] = useState(false);

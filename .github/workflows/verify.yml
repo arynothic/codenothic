@@ -33,6 +33,7 @@ jobs:
           fi
       - run: npm run typecheck
       - run: npm run lint
+      - run: python3 -m unittest discover -s tests/unit -p '*_test.py'
       - run: npm test
       - run: npm run test:integration
       - run: npm run build
