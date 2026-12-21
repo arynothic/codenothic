@@ -56,3 +56,5 @@ npm run test:integration -- tests/integration/judge-live.test.ts
 ```
 
 Use a freshly migrated and seeded test database. The workflow installs the runtime from the signed gVisor package repository. [gVisor installation guide](https://gvisor.dev/docs/user_guide/install/)
+
+Framer Motion 12.23.24 uses the `activeAnimations` export from Motion DOM. An npm override keeps its Motion DOM and Motion Utils dependencies at their compatible release versions. Later Motion DOM 12.x releases satisfy Framer Motion's original version range while omitting that export, so the override also applies to clean CI installs. [Published dependency versions](https://central.sonatype.com/artifact/org.mvnpm/framer-motion/12.23.24) · [Upstream compatibility report](https://github.com/resend/react-email/issues/3599)

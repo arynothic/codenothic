@@ -60,5 +60,11 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "framer-motion@12.23.24": {
+      "motion-dom": "12.23.23",
+      "motion-utils": "12.23.6"
+    }
   }
 }
