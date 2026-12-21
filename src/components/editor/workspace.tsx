@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { AlignLeft, ArrowUpRight, Code2, Play, Send } from "lucide-react";
 import { type Language, languages, languageIds } from "@/config/languages";
 import { useTheme } from "@/components/layout/theme";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client-api";
 import { finalVerdict, type Verdict } from "@/features/submissions/contracts";
 import { SubmissionStatus } from "./status";
+import { useSubmission } from "./use-submission";
 
 const Monaco = dynamic(() => import("./monaco"), { ssr: false, loading: () => <div className="editor-loading" aria-label="Loading editor"/> });
 type Sample = { ordinal: number; input: string; expected: string };
@@ -51,15 +51,12 @@ export function Workspace({ slug, contestSlug, member, canSubmit, samples, start
   const toast = useToast();
   const value = drafts[language] ?? starter[language] ?? languages[language].starter;
   const key = `codenothic:workspace:${contestSlug ?? "practice"}:${slug}`;
-  const query = useQuery({
-    queryKey: ["submission", result?.id], enabled: Boolean(result),
-    queryFn: () => api<Snapshot>(`/submissions/${result!.id}`),
-    refetchInterval: (q) => q.state.data && finalVerdict(q.state.data.verdict) ? false : Math.min(12_000, 600 * (2 ** Math.min(5, q.state.dataUpdateCount + q.state.errorUpdateCount))),
-  });
+  const query = useSubmission(result?.id);
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(key);
+    const restore = requestAnimationFrame(() => {
+      try {
+        const stored = window.localStorage.getItem(key);
       if (stored) {
         const saved = JSON.parse(stored) as { drafts?: typeof drafts; language?: Language; panel?: number; height?: number };
         setDrafts(saved.drafts ?? {});
@@ -67,7 +64,9 @@ export function Workspace({ slug, contestSlug, member, canSubmit, samples, start
         if (saved.panel && saved.panel >= 25 && saved.panel <= 72) setPanel(saved.panel);
         if (saved.height && saved.height >= 230 && saved.height <= 650) setHeight(saved.height);
       }
-    } catch { /* Browsers can disable local storage. */ }
+      } catch { /* Browsers can disable local storage. */ }
+    });
+    return () => cancelAnimationFrame(restore);
   }, [key]);
 
   function remember(next: { drafts?: typeof drafts; language?: Language; panel?: number; height?: number }) {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Braces, Code2, GitBranch, ListChecks, MessageSquare, Terminal, Trophy, Users, Zap } from "lucide-react";
+import { Realtime } from "@/components/layout/realtime";
 import { Navigation } from "@/components/layout/navigation";
 import { Brand } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ async function stats() {
 export default async function Home() {
   const [user, totals] = await Promise.all([currentUser(), stats()]);
   return <>
-    <Navigation viewer={user?.profile ? { handle: user.profile.username, admin: user.role === "ADMIN" } : null} marketing />
+    <Realtime enabled={Boolean(user)}><Navigation viewer={user?.profile ? { handle: user.profile.username, admin: user.role === "ADMIN" } : null} marketing /></Realtime>
     <main>
       <section className="hero">
         <svg className="hero-grid" aria-hidden="true" width="100%" height="100%"><defs><pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M 38 0 H 0 V 38" fill="none" stroke="currentColor" strokeWidth="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>

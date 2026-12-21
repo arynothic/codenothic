@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowUpRight, Bell, Bookmark, Code2, LayoutGrid, Settings, Shield, Trophy, Users } from "lucide-react";
+import { ArrowUpRight, Bookmark, Code2, LayoutGrid, Settings, Shield, Trophy, Users } from "lucide-react";
 import { Brand } from "./brand";
 import { ThemeButton } from "./theme";
 import { CommandMenu } from "./command-menu";
+import { InboxPanel } from "./inbox";
 import { AccountMenu } from "./account";
 import { Button } from "@/components/ui/button";
 
@@ -22,7 +23,7 @@ export function Navigation({ viewer, marketing = false }: { viewer: Viewer; mark
       <div className="navbar-actions">
         <CommandMenu />
         <ThemeButton />
-        {viewer ? <><Link href="/notifications" aria-label="Notifications" className="icon-button"><Bell size={17}/></Link><AccountMenu handle={viewer.handle}/></> : <>
+        {viewer ? <><InboxPanel dropdown/><AccountMenu handle={viewer.handle}/></> : <>
           <Link className="log-in" href="/sign-in">Log in</Link>
           <Button asChild size="small"><Link href="/sign-up">Get started <ArrowUpRight size={14}/></Link></Button>
         </>}

@@ -10,11 +10,9 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
   const user = await pageUser();
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
-  try {
-    const item = await submissionById(user.id, id.data);
-    return <><PageHeader title={item.mode === "RUN" ? "Code run" : "Submission"} description={item.id}/><div className="card"><SubmissionViewer initial={item}/></div></>;
-  } catch (error) {
+  const item = await submissionById(user.id, id.data).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
-  }
+  });
+  return <><PageHeader title={item.mode === "RUN" ? "Code run" : "Submission"} description={item.id}/><div className="card"><SubmissionViewer initial={item}/></div></>;
 }
