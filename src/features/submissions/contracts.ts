@@ -23,11 +23,19 @@ export const submissionInput = z.object({
   requestKey: z.uuid().optional(),
 }).refine((value) => value.mode === "RUN" || value.stdin === undefined, { path: ["stdin"], message: "Custom input is available for runs only." });
 
+const maxGoExecutableBytes = 8 * 1024 * 1024;
+const maxEncodedExecutable = Math.ceil(maxGoExecutableBytes / 3) * 4;
+const goExecutable = z.string().min(4).max(maxEncodedExecutable).refine((value) => value.length % 4 === 0);
+export const maxExecutionMessageBytes = maxEncodedExecutable + 800_000;
+
 export const executionInput = z.object({
   source: sourceSchema, input: stdinSchema, language: z.enum(languageIds),
   limitMs: z.number().int().min(100).max(8000),
   memoryMb: z.number().int().min(64).max(512),
   compileOnly: z.boolean().default(false),
+  goExecutable: goExecutable.optional(),
+}).refine((value) => !value.goExecutable || (value.language === "go" && !value.compileOnly), {
+  path: ["goExecutable"], message: "A precompiled Go executable is only allowed for a Go run.",
 });
 
 export const executionResult = z.object({
@@ -36,6 +44,7 @@ export const executionResult = z.object({
   diagnostic: z.string().max(16 * 1024),
   timeMs: z.number().int().nonnegative().nullable(),
   memoryKb: z.number().int().nonnegative().nullable(),
+  goExecutable: goExecutable.optional(),
 });
 
 export type ExecutionResult = z.infer<typeof executionResult>;

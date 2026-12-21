@@ -24,9 +24,27 @@ const sources: Record<Language, string> = {
 };
 
 const twoSum = "import sys\nn,t,*a=map(int,sys.stdin.read().split())\ns={}\nfor i,v in enumerate(a):\n if t-v in s:\n  print(s[t-v],i)\n  break\n s[v]=i\n";
+const goTwoSum = `package main
+import ("bufio"; "fmt"; "os")
+func main() {
+    in := bufio.NewReader(os.Stdin)
+    var n, target int
+    fmt.Fscan(in, &n, &target)
+    seen := make(map[int]int)
+    for i := 0; i < n; i++ {
+        var value int
+        fmt.Fscan(in, &value)
+        if previous, ok := seen[target-value]; ok {
+            fmt.Println(previous, i)
+            return
+        }
+        seen[value] = i
+    }
+}
+`;
 const live = process.env.TEST_JUDGE_STACK === "1";
 
-async function execute(language: Language, source: string, limits: { limitMs?: number; memoryMb?: number; compileOnly?: boolean } = {}) {
+async function execute(language: Language, source: string, limits: { limitMs?: number; memoryMb?: number; compileOnly?: boolean; goExecutable?: string } = {}) {
   const origin = process.env.JUDGE_URL;
   const token = process.env.JUDGE_TOKEN;
   if (!origin || !token) throw new Error("JUDGE_URL and JUDGE_TOKEN are required for the judge test");
@@ -34,7 +52,7 @@ async function execute(language: Language, source: string, limits: { limitMs?: n
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ language, source, input: "19 23\n", limitMs: 2000, memoryMb: 256, ...limits }),
-    signal: AbortSignal.timeout(58_000),
+    signal: AbortSignal.timeout(75_000),
   });
   const result: unknown = await response.json();
   expect(response.status, JSON.stringify(result)).toBe(200);
@@ -75,6 +93,16 @@ describe.skipIf(!live)("isolated execution and live delivery", () => {
     expect(result.timeMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("runs a precompiled Go executable within a 64 MiB case limit", async () => {
+    const compilation = await execute("go", sources.go, { compileOnly: true, memoryMb: 64 });
+    expect(compilation.verdict, compilation.diagnostic).toBe("ACCEPTED");
+    expect(compilation.goExecutable).toBeTruthy();
+    const outcome = await execute("go", sources.go, { memoryMb: 64, goExecutable: compilation.goExecutable });
+    expect(outcome.verdict, outcome.diagnostic).toBe("ACCEPTED");
+    expect(outcome.output.trim()).toBe("42");
+    expect(outcome.goExecutable).toBeUndefined();
+  });
+
   it("reports compilation, runtime, and time limit verdicts", async () => {
     expect((await execute("python", "def invalid(\n", { compileOnly: true })).verdict).toBe("COMPILATION_ERROR");
     expect((await execute("python", "raise ValueError('expected runtime test')\n")).verdict).toBe("RUNTIME_ERROR");
@@ -112,8 +140,8 @@ describe.skipIf(!live)("isolated execution and live delivery", () => {
       });
 
       const submission = await createSubmission(owner.id, {
-        mode: "SUBMIT", problemSlug: "two-sum", language: "python", requestKey: randomUUID(),
-        source: twoSum,
+        mode: "SUBMIT", problemSlug: "two-sum", language: "go", requestKey: randomUUID(),
+        source: goTwoSum,
       });
       await expect.poll(() => completed.has(submission.id), { timeout: 65_000, interval: 500 }).toBe(true);
       const verdict = await submissionById(owner.id, submission.id);

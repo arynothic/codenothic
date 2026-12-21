@@ -27,7 +27,7 @@ async function execute(data: Record<string, unknown>): Promise<ExecutionResult> 
   const response = await fetch(new URL("/v1/execute", origin), {
     method: "POST", body: JSON.stringify(data),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    redirect: "error", signal: AbortSignal.timeout(56_000),
+    redirect: "error", signal: AbortSignal.timeout(66_000),
   });
   if (!response.ok) throw new Error(`Judge authority was unavailable (${response.status})`);
   const result = executionResult.parse(await response.json());
@@ -52,18 +52,21 @@ export async function judgeSubmission(id: string) {
   if (!cases.length) throw new Error("The problem revision has no eligible test cases");
   const options = { source: item.source, language: item.language, limitMs: item.revision.limitMs, memoryMb: item.revision.memoryMb };
   if (item.verdict === "QUEUED") await advance(id, "COMPILING");
-  if (item.verdict !== "RUNNING") {
+  let goExecutable: string | undefined;
+  if (item.verdict !== "RUNNING" || item.language === "go") {
     const compilation = await execute({ ...options, input: "", compileOnly: true });
     if (compilation.verdict !== "ACCEPTED") {
       await finishSubmission(id, "COMPILATION_ERROR", [], compilation.diagnostic);
       return;
     }
+    goExecutable = compilation.goExecutable;
+    if (item.language === "go" && !goExecutable) throw new Error("The Go compiler returned no executable");
   }
   await advance(id, "RUNNING");
   const results: Result[] = [];
   let final: Verdict = "ACCEPTED";
   for (const test of cases) {
-    const result = await execute({ ...options, input: test.input });
+    const result = await execute({ ...options, input: test.input, goExecutable });
     const verdict = result.verdict === "ACCEPTED" && test.expected !== null && !matchesOutput(result.output, test.expected) ? "WRONG_ANSWER" : result.verdict;
     if (final === "ACCEPTED") final = verdict;
     results.push({

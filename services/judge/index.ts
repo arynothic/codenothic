@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { executionInput, executionResult, type ExecutionResult } from "../../src/features/submissions/contracts";
+import { executionInput, executionResult, maxExecutionMessageBytes, type ExecutionResult } from "../../src/features/submissions/contracts";
 
 const run = promisify(execFile);
 const image = process.env.JUDGE_IMAGE;
@@ -56,10 +56,15 @@ async function oomKilled(name: string) {
   }
 }
 
-async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionResult> {
+type ExecutionJob = z.infer<typeof executionInput>;
+
+async function runSandbox(job: ExecutionJob): Promise<ExecutionResult> {
   const name = `codenothic-${randomUUID()}`;
   activeNames.add(name);
-  const memory = job.compileOnly ? Math.max(256, job.memoryMb) : job.memoryMb;
+  const compilingGo = job.language === "go" && job.compileOnly;
+  const memory = compilingGo ? 768 : job.compileOnly ? Math.max(256, job.memoryMb) : job.memoryMb;
+  const temporarySpace = compilingGo ? "384m" : "128m";
+  const responseLimit = compilingGo ? maxExecutionMessageBytes : 600_000;
   const memoryLimit = `${memory}m`;
   try {
     const child = spawn("docker", [
@@ -68,7 +73,7 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
       "--cap-drop=ALL", "--cap-add=SETUID", "--cap-add=SETGID", "--security-opt=no-new-privileges",
       "--pids-limit=64", "--cpus=1", `--memory=${memoryLimit}`, `--memory-swap=${memoryLimit}`,
       "--tmpfs=/work:rw,exec,nodev,nosuid,size=32m,mode=0755",
-      "--tmpfs=/tmp:rw,noexec,nodev,nosuid,size=128m,mode=1777",
+      `--tmpfs=/tmp:rw,noexec,nodev,nosuid,size=${temporarySpace},mode=1777`,
       "--user=0:0", image!,
     ], { env: dockerEnv, stdio: ["pipe", "pipe", "pipe"] });
     const chunks: Buffer[] = [];
@@ -80,18 +85,22 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
     });
     child.stdout.on("data", (value: Buffer) => {
       bytes += value.length;
-      if (bytes <= 600_000) chunks.push(value);
+      if (bytes <= responseLimit) chunks.push(value);
       else { clipped = true; child.kill("SIGKILL"); }
     });
     child.stdin.on("error", () => undefined);
     child.stdin.end(JSON.stringify(job));
-    const timer = setTimeout(() => child.kill("SIGKILL"), 44_000);
+    const timer = setTimeout(() => child.kill("SIGKILL"), compilingGo ? 54_000 : 44_000);
     const code = await new Promise<number | null>((resolve) => {
       child.once("error", () => resolve(null));
       child.once("close", resolve);
     }).finally(() => clearTimeout(timer));
     if (code !== 0) {
-      if (await oomKilled(name)) return { ...infraError, verdict: job.compileOnly ? "COMPILATION_ERROR" : "MEMORY_LIMIT_EXCEEDED" };
+      if (await oomKilled(name)) {
+        return job.compileOnly
+          ? { ...infraError, verdict: "COMPILATION_ERROR", diagnostic: "The compiler exceeded its memory budget." }
+          : { ...infraError, verdict: "MEMORY_LIMIT_EXCEEDED" };
+      }
       console.error("Sandbox container exited unsuccessfully", { name, code, errors });
       return infraError;
     }
@@ -107,6 +116,10 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
     if (!job.compileOnly && result.data.verdict === "RUNTIME_ERROR" && await oomKilled(name)) {
       return { ...result.data, verdict: "MEMORY_LIMIT_EXCEEDED" };
     }
+    if (compilingGo && result.data.verdict === "ACCEPTED" && !result.data.goExecutable) {
+      console.error("Go sandbox returned no executable", { name });
+      return infraError;
+    }
     return result.data;
   } catch (error) {
     console.error("Sandbox lifecycle failed", error);
@@ -115,6 +128,13 @@ async function evaluate(job: z.infer<typeof executionInput>): Promise<ExecutionR
     await remove(name);
     activeNames.delete(name);
   }
+}
+
+async function evaluate(job: ExecutionJob): Promise<ExecutionResult> {
+  if (job.language !== "go" || job.compileOnly || job.goExecutable) return runSandbox(job);
+  const compilation = await runSandbox({ ...job, input: "", compileOnly: true });
+  if (!compilation.goExecutable) return compilation;
+  return runSandbox({ ...job, goExecutable: compilation.goExecutable });
 }
 
 function authorized(request: IncomingMessage) {
@@ -139,7 +159,7 @@ const server = createServer({ requestTimeout: 6000, headersTimeout: 4000 }, asyn
     for await (const chunk of request) {
       const value = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       length += value.length;
-      if (length > 800_000) { send(413, { error: "Request too large" }); return; }
+      if (length > maxExecutionMessageBytes) { send(413, { error: "Request too large" }); return; }
       chunks.push(value);
     }
     let parsed: unknown;

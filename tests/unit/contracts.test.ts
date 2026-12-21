@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { problemAdminInput, contestAdminInput } from "@/features/admin/contracts";
-import { canTransition, finalVerdict, matchesOutput, submissionInput } from "@/features/submissions/contracts";
+import { canTransition, executionInput, finalVerdict, matchesOutput, submissionInput } from "@/features/submissions/contracts";
 import { problems } from "../../prisma/problems";
 
 describe("judge contracts", () => {
@@ -18,6 +18,15 @@ describe("judge contracts", () => {
     expect(submissionInput.safeParse({ ...input, mode: "SUBMIT" }).success).toBe(false);
     expect(submissionInput.safeParse({ ...input, mode: "RUN" }).success).toBe(true);
     expect(submissionInput.safeParse({ ...input, mode: "RUN", source: "é".repeat(40_000) }).success).toBe(false);
+  });
+
+  it("accepts a precompiled executable only on internal Go runs", () => {
+    const input = { language: "go", source: "package main", input: "", memoryMb: 64, limitMs: 100, goExecutable: "AA==" };
+    expect(executionInput.safeParse(input).success).toBe(true);
+    expect(executionInput.safeParse({ ...input, compileOnly: true }).success).toBe(false);
+    expect(executionInput.safeParse({ ...input, language: "python" }).success).toBe(false);
+    const submitted = submissionInput.parse({ ...input, mode: "SUBMIT", problemSlug: "two-sum" });
+    expect(submitted).not.toHaveProperty("goExecutable");
   });
 
   it("compares ordered output tokens", () => {

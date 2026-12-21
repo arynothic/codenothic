@@ -138,7 +138,7 @@ sequenceDiagram
   Browser->>Web: Fetch authoritative status snapshot
 ```
 
-A stale acknowledgement can be retried with the same submission key. A worker restart can resume unfinished work because terminal updates are version-checked. Case evaluation uses a fresh sandbox per case. The trade-off is repeated compilation, which keeps build artifacts out of the host and stops one test from changing the next test's environment. A runner image change should be canaried separately from a web release.
+A stale acknowledgement can be retried with the same submission key. A worker restart can resume unfinished work because terminal updates are version-checked. Case evaluation uses a fresh sandbox per case. Go compiles in a separate sandbox using a dedicated build budget. The worker passes the bounded executable in memory to fresh case sandboxes. Other compiled languages rebuild inside each case container. A runner image change should be canaried separately from a web release.
 
 ## Contest and leaderboard flow
 

@@ -1,8 +1,10 @@
+import base64
 import json
 import math
 import os
 import resource
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -12,6 +14,7 @@ from pathlib import Path
 WORK_ROOT = Path("/work")
 WORK = WORK_ROOT / "job"
 UID = 10001
+MAX_GO_EXECUTABLE_BYTES = 8 * 1024 * 1024
 
 TOOLCHAINS = {
     "cpp17": ("main.cpp", ["g++", "-std=c++17", "-O2", "main.cpp", "-o", "program"], ["./program"]),
@@ -20,20 +23,42 @@ TOOLCHAINS = {
     "python": ("main.py", ["python3", "-I", "-m", "py_compile", "main.py"], ["python3", "-I", "main.py"]),
     "javascript": ("main.cjs", ["node", "--check", "main.cjs"], ["node", "main.cjs"]),
     "typescript": ("main.ts", ["esbuild", "main.ts", "--platform=node", "--format=cjs", "--outfile=main.cjs"], ["node", "main.cjs"]),
-    "go": ("main.go", ["go", "build", "-p", "1", "-o", "program", "main.go"], ["./program"]),
+    "go": ("main.go", ["go", "build", "-p", "1", "-ldflags=-s -w", "-o", "program", "main.go"], ["./program"]),
 }
 
 def result(verdict, output="", diagnostic="", elapsed=None, memory=None):
     return dict(verdict=verdict, output=output, diagnostic=diagnostic, timeMs=elapsed, memoryKb=memory)
 
-def stage_source(filename, source):
+def stage_file(filename, contents, permissions):
     # The compiler can create artifacts here. The sticky bit protects the
     # supervisor-owned source, which remains readable by the compiler.
     WORK.mkdir(mode=0o700)
     path = WORK / filename
-    path.write_text(source, encoding="utf-8")
-    path.chmod(0o644)
+    path.write_bytes(contents)
+    path.chmod(permissions)
     WORK.chmod(0o1777)
+
+def stage_source(filename, source):
+    stage_file(filename, source.encode("utf-8"), 0o644)
+
+def stage_go_executable(encoded):
+    executable = base64.b64decode(encoded, validate=True)
+    if not executable.startswith(b"\x7fELF") or len(executable) > MAX_GO_EXECUTABLE_BYTES:
+        raise ValueError("Invalid Go executable size")
+    stage_file("program", executable, 0o755)
+
+def read_go_executable():
+    fd = os.open(WORK / "program", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as executable:
+        info = os.fstat(executable.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Go compiler output is not a regular file")
+        contents = executable.read(MAX_GO_EXECUTABLE_BYTES + 1)
+    if len(contents) > MAX_GO_EXECUTABLE_BYTES:
+        return None
+    if not contents.startswith(b"\x7fELF"):
+        raise ValueError("Go compiler did not produce an ELF executable")
+    return base64.b64encode(contents).decode("ascii")
 
 def stop_process_group(pid):
     # Signal as the subprocess uid and retain the supervisor's saved uid.
@@ -93,15 +118,22 @@ def invoke(args, data, timeout, limit):
 
 def main(request):
     filename, compiler, command = TOOLCHAINS[request["language"]]
-    stage_source(filename, request["source"])
-    if request["compileOnly"]:
-        code, timed_out, _, diagnostic, _, _ = invoke(compiler, "", 25, 16 * 1024 * 1024)
+    if "goExecutable" in request:
+        stage_go_executable(request.pop("goExecutable"))
+    else:
+        stage_source(filename, request["source"])
+        compiling_go = request["language"] == "go"
+        code, timed_out, _, diagnostic, _, _ = invoke(compiler, "", 45 if compiling_go else 25, 16 * 1024 * 1024)
         if code:
             return result("COMPILATION_ERROR", diagnostic=("Compilation exceeded its limit." if timed_out else diagnostic or "Compiler exited unsuccessfully."))
-        return result("ACCEPTED")
-    code, timed_out, _, diagnostic, _, _ = invoke(compiler, "", 25, 16 * 1024 * 1024)
-    if code:
-        return result("COMPILATION_ERROR", diagnostic=("Compilation exceeded its limit." if timed_out else diagnostic or "Compiler exited unsuccessfully."))
+        if request["compileOnly"]:
+            compiled = result("ACCEPTED")
+            if compiling_go:
+                executable = read_go_executable()
+                if not executable:
+                    return result("COMPILATION_ERROR", diagnostic="The Go executable exceeds the 8 MiB artifact limit.")
+                compiled["goExecutable"] = executable
+            return compiled
     if request["language"] == "java":
         command = command[:-1] + ["-Xmx" + str(max(32, request["memoryMb"] - 48)) + "m", command[-1]]
     code, timed_out, output, diagnostic, elapsed, memory = invoke(command, request["input"], request["limitMs"] / 1000, 64 * 1024)
