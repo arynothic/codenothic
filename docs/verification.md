@@ -20,28 +20,23 @@ The offline development workspace could apply the migration to an embedded Postg
 
 ## Phase history
 
-The checkout used to build the project had a read-only `.git` directory. Phase commits were stored in `.codenothic-history` with the project directory as their working tree. Inspect them with:
+The repository history includes a commit for each development phase. In a regular checkout, view that history with `git log --oneline --reverse`.
+
+## Verification status
+
+Both Verify jobs passed for `e582490`. The run covered the production build, public catalog browser flow, all seven sandbox toolchains, the Go executable handoff at a 64 MiB case limit, live private verdict delivery, and a rated contest settlement. The project owner confirmed the run. [GitHub checks](https://github.com/arynothic/codenothic/commit/e582490/checks)
+
+The authenticated browser flow is the remaining deployment acceptance check. Start a seeded stack using [Local setup](setup.md) and configure a Clerk test app. In the browser, sign up, finish onboarding, open Two Sum, run a custom test, and submit. Confirm the verdict appears without refreshing. Follow the same flow with a Go solution, then register for an upcoming contest and check standings.
+
+For the automated version, install the test dependencies and browser. Put the dedicated test account settings from the commands section in your local `.env`, then load it when launching Playwright.
 
 ```sh
-git --git-dir=.codenothic-history --work-tree=. log --oneline --reverse
+npm install
+npx playwright install chromium
+node --env-file=.env node_modules/@playwright/test/cli.js test
 ```
 
-The linked GitHub repository is not required for local development.
-
-## Results from the implementation workspace
-
-| Check | Result |
-| --- | --- |
-| Prisma schema validation and client generation | Passed |
-| ESLint | Passed |
-| Vitest unit suite | 12 passed |
-| Embedded PostgreSQL migration | Passed |
-| Docker Compose configuration and sandbox Python syntax | Passed |
-| Next.js production compilation | Passed before adding Framer Motion and React Hook Form |
-| Final clean build and browser flows | Pending dependency installation and a configured runtime |
-| Live API integration | Three cases skipped because no running test stack was available |
-
-The package registry and local server socket were unavailable in the implementation sandbox. The exact final dependency set could not be installed there, so generate the dependency lockfile and rerun the final build in an environment that can resolve the package registry. Live verdict and contest checks also require the configured Clerk, Redis, and gVisor services described above.
+The implementation workspace has no Clerk test credentials or Docker daemon access. Run the authenticated checks on the host that runs the seeded stack or point `TEST_APP_URL` at a configured staging deployment.
 
 ## CI
 
