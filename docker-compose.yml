@@ -40,7 +40,7 @@ services:
     build:
       <<: *app-build
       target: services
-    command: ["npm", "run", "db:deploy"]
+    command: ["sh", "-c", "npm run db:deploy && npm run db:seed:catalog"]
     environment: *db-env
     depends_on:
       postgres:

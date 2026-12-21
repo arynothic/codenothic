@@ -118,6 +118,7 @@ jobs:
         run: docker build -f services/judge/Dockerfile.sandbox -t "$JUDGE_IMAGE" services/judge
       - run: npx prisma generate
       - run: npm run db:deploy
+      - run: npm run db:seed:catalog
       - run: npm run db:seed
       - run: npx playwright install --with-deps chromium
       - name: Run the live stack checks

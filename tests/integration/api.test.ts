@@ -17,6 +17,20 @@ describe.skipIf(!origin)("deployed API", () => {
     expect(JSON.stringify(await (await fetch(`${origin}/api/v1/problems/two-sum`)).json())).not.toContain('"reference"');
   });
 
+  it.skipIf(process.env.TEST_JUDGE_STACK !== "1")("publishes the full practice catalog with paginated difficulty filters", async () => {
+    const cases = [["", 153], ["EASY", 31], ["MEDIUM", 99], ["HARD", 23]] as const;
+    await Promise.all(cases.map(async ([difficulty, total]) => {
+      const params = new URLSearchParams({ perPage: "20", page: String(Math.ceil(total / 20)) });
+      if (difficulty) params.set("difficulty", difficulty);
+      const response = await fetch(`${origin}/api/v1/problems?${params}`);
+      expect(response.status).toBe(200);
+      const { data } = await response.json();
+      expect(data.total).toBe(total);
+      expect(data.pages).toBe(Math.ceil(total / 20));
+      expect(data.items).toHaveLength(total % 20 || 20);
+    }));
+  });
+
   it.skipIf(!token)("creates an idempotent submission and reads a real worker verdict", async () => {
     const id = randomUUID();
     const request = () => fetch(`${origin}/api/v1/submissions`, { method: "POST", headers, body: JSON.stringify({

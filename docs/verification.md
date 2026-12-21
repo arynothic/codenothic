@@ -4,7 +4,7 @@
 
 - `npm run typecheck` regenerates Prisma Client and runs strict TypeScript.
 - `npm run lint` runs ESLint.
-- `npm test` validates scoring, rating, request contracts, seed fixtures, transitions, output comparison and gateway tickets.
+- `npm test` validates scoring, rating, request contracts, transitions, output comparison and gateway tickets. The catalog check verifies 153 unique entries, the difficulty split, and the public and hidden fixture requirements.
 - `npm run test:integration` applies the checked-in migration to an embedded PostgreSQL engine. Set `TEST_APP_URL` to also exercise the live API, and set `TEST_CLERK_TOKEN` to exercise authenticated registration and a real judge run.
 - `npm run test:e2e` exercises the app in Playwright. Point `TEST_APP_URL` at a running seeded environment. Use `TEST_CLERK_EMAIL` and `TEST_CLERK_PASSWORD` for a previously onboarded Clerk test user. Use `TEST_SIGNUP_EMAIL`, `TEST_SIGNUP_PASSWORD`, and `TEST_SIGNUP_CODE` when testing a new Clerk account. Choose a fresh Clerk test email for each signup execution. `TEST_CONTEST_SLUG` overrides the default test contest.
 - `npm run build` compiles the application entry points with Next.js.
@@ -40,7 +40,7 @@ The implementation workspace has no Clerk test credentials or Docker daemon acce
 
 ## CI
 
-The [Verify workflow](../.github/workflows/verify.yml) runs a clean install, TypeScript, lint, unit and integration checks, and a production build. A separate job installs gVisor on a GitHub-hosted Linux runner, starts PostgreSQL and Redis, builds the sandbox image, and executes the live judge suite. It also starts the web app, checks the public API, and uses Playwright to browse, filter and open the seeded catalog. Service credentials are ephemeral. The workflow uses the standard GitHub Actions service container and Node setup conventions. [GitHub service container documentation](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers)
+The [Verify workflow](../.github/workflows/verify.yml) runs a clean install, TypeScript, lint, unit and integration checks, and a production build. A separate job installs gVisor on a GitHub-hosted Linux runner, starts PostgreSQL and Redis, builds the sandbox image, and executes the live judge suite. It also starts the web app, checks the public API including published counts and final pages for each difficulty filter, and uses Playwright to browse, filter and open the seeded catalog. Service credentials are ephemeral. The workflow uses the standard GitHub Actions service container and Node setup conventions. [GitHub service container documentation](https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers)
 
 The live suite runs all seven toolchains, checks compilation and runtime errors and deadlines, and exercises a real submission from the SQL outbox through BullMQ, gVisor, and a private gateway socket. It verifies that a second signed-in gateway identity receives no event for the owner's submission and cannot read the saved verdict. Hidden case output is checked in the persisted result. It registers two members for a rated event and verifies standings and settlement. It also checks concurrent identity provisioning and stale callback replay in PostgreSQL. The workflow does not provision a Clerk tenant. Run the Playwright registration and browser flow separately with a configured Clerk test application.
 

@@ -1,16 +1,13 @@
-type Difficulty = "EASY" | "MEDIUM" | "HARD";
-type Pair = [input: string, expected: string];
-export type SeedProblem = {
-  slug: string; title: string; difficulty: Difficulty; topics: string[]; statement: string;
-  input: string; output: string; constraints: string; hint: string; cases: Pair[];
-};
+import { arrays } from "./catalog/arrays";
+import { core } from "./catalog/core";
+import { problem, type SeedProblem } from "./catalog/definition";
+import { order } from "./catalog/order";
+import { strings } from "./catalog/strings";
+import { structures } from "./catalog/structures";
 
-const problem = (
-  slug: string, title: string, difficulty: Difficulty, topics: string, statement: string,
-  input: string, output: string, constraints: string, hint: string, cases: Pair[],
-): SeedProblem => ({ slug, title, difficulty, topics: topics.split(" "), statement, input, output, constraints, hint, cases });
+export type { SeedProblem } from "./catalog/definition";
 
-export const problems: SeedProblem[] = [
+const starter: SeedProblem[] = [
   problem("two-sum", "Two Sum", "EASY", "arrays hash-tables", "Find two distinct indices whose values sum to the target. Exactly one pair exists.",
     "First line contains `n target`. The next line contains `n` integers.", "Print the two zero-based indices in ascending order.", "2 ≤ n ≤ 200000. Absolute values are at most 10⁹.", "Store earlier values and look up each number’s complement.",
     [["4 9\n2 7 11 15\n","0 1\n"],["4 6\n3 2 4 8\n","1 2\n"],["3 -3\n-6 0 3\n","0 2\n"],["2 10\n5 5\n","0 1\n"]]),
@@ -73,3 +70,5 @@ export const problems: SeedProblem[] = [
   problem("maximum-flow", "Maximum Flow", "HARD", "graphs network-flow", "Compute the maximum flow from vertex 1 to vertex n in a directed capacitated graph.", "`n m`, followed by m triples `u v capacity`.", "Print the maximum flow.", "2 ≤ n ≤ 200. 0 ≤ m ≤ 5000. 0 ≤ capacity ≤ 10⁹.", "Build a residual network and repeatedly augment through a level graph.",
     [["4 5\n1 2 3\n1 3 2\n2 3 1\n2 4 2\n3 4 4\n","5\n"],["3 1\n1 2 4\n","0\n"],["2 3\n1 2 1000000000\n1 2 1000000000\n1 2 1000000000\n","3000000000\n"]]),
 ];
+
+export const problems: SeedProblem[] = [...starter, ...arrays, ...strings, ...order, ...structures, ...core];

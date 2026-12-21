@@ -17,18 +17,7 @@ for index, value in enumerate(values):
     seen[value] = index
 `;
 
-async function seed() {
-  const users = await Promise.all([
-    ["seed:ada", "ada_vector", "Ada Vector"],
-    ["seed:leon", "leon_stack", "Leon Stack"],
-    ["seed:mira", "mira_graph", "Mira Graph"],
-    [demoAdmin, "codenothic_editor", "codenothic Editorial"],
-  ].map(([clerkId, username, displayName]) => db.user.upsert({
-    where: { clerkId },
-    update: {},
-    create: { clerkId, profile: { create: { username, displayName, onboardedAt: new Date() } }, statistics: { create: {} } },
-  })));
-
+async function seedCatalog() {
   const seeded = new Map<string, { id: string; revisionId: string }>();
   const topics = new Map<string, string>();
   for (const slug of new Set(problems.flatMap((problem) => problem.topics))) {
@@ -42,7 +31,7 @@ async function seed() {
         where: { slug: definition.slug }, update: {},
         create: {
           slug: definition.slug, title: definition.title, difficulty: definition.difficulty, state: "PUBLISHED",
-          companies: [index % 3 === 0 ? "Practice Lab" : index % 3 === 1 ? "Interview Workshop" : "Algorithm Studio"],
+          companies: index < 30 ? [["Practice Lab", "Interview Workshop", "Algorithm Studio"][index % 3]] : [],
           topics: { create: definition.topics.map((slug) => ({ topicId: topics.get(slug)! })) },
         },
       });
@@ -58,6 +47,26 @@ async function seed() {
       seeded.set(problem.slug, { id: problem.id, revisionId: revision.id });
     });
   }
+  return seeded;
+}
+
+async function seed() {
+  const seeded = await seedCatalog();
+  if (process.argv.includes("--catalog-only")) {
+    console.log(`Synced ${seeded.size} practice problem definitions.`);
+    return;
+  }
+
+  const users = await Promise.all([
+    ["seed:ada", "ada_vector", "Ada Vector"],
+    ["seed:leon", "leon_stack", "Leon Stack"],
+    ["seed:mira", "mira_graph", "Mira Graph"],
+    [demoAdmin, "codenothic_editor", "codenothic Editorial"],
+  ].map(([clerkId, username, displayName]) => db.user.upsert({
+    where: { clerkId },
+    update: {},
+    create: { clerkId, profile: { create: { username, displayName, onboardedAt: new Date() } }, statistics: { create: {} } },
+  })));
 
   const curated = seeded.get("two-sum")!;
   const editor = users[3];

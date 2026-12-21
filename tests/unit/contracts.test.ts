@@ -38,16 +38,22 @@ describe("judge contracts", () => {
 
 describe("admin contracts", () => {
   it("validates the seed corpus and requires hidden and public cases for publication", () => {
-    expect(problems.length).toBeGreaterThanOrEqual(30);
+    expect(problems).toHaveLength(153);
+    expect(problems.filter(({ difficulty }) => difficulty === "EASY")).toHaveLength(31);
+    expect(problems.filter(({ difficulty }) => difficulty === "MEDIUM")).toHaveLength(99);
+    expect(problems.filter(({ difficulty }) => difficulty === "HARD")).toHaveLength(23);
     expect(new Set(problems.map(({ slug }) => slug)).size).toBe(problems.length);
-    for (const problem of problems) {
+    expect(new Set(problems.map(({ title }) => title)).size).toBe(problems.length);
+    for (const [index, problem] of problems.entries()) {
       const input = {
         slug: problem.slug, title: problem.title, difficulty: problem.difficulty, state: "PUBLISHED",
         statement: problem.statement, inputFormat: problem.input, outputFormat: problem.output, constraints: problem.constraints,
         limitMs: 2000, memoryMb: 256, topics: problem.topics, companies: [], hints: [problem.hint],
         cases: problem.cases.map(([input, expected], index) => ({ input, expected, public: index < 2 })),
       };
-      expect(problemAdminInput.safeParse(input).success).toBe(true);
+      expect(problem.cases.length, problem.slug).toBeGreaterThanOrEqual(index < 30 ? 3 : 4);
+      expect(new Set(problem.cases.map(([input]) => input.trim())).size, problem.slug).toBe(problem.cases.length);
+      expect(problemAdminInput.safeParse(input).success, problem.slug).toBe(true);
       expect(problemAdminInput.safeParse({ ...input, cases: input.cases.slice(0,2) }).success).toBe(false);
     }
   });
