@@ -3,11 +3,13 @@
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
+export type Theme = "dark" | "light";
+
 const media = "(prefers-color-scheme: light)";
 const storage = "codenothic-theme";
 const change = "codenothic-theme-change";
 
-function current() {
+function current(): Theme {
   const theme = window.localStorage.getItem(storage);
   return theme === "light" || theme === "dark" ? theme : window.matchMedia(media).matches ? "light" : "dark";
 }
@@ -29,7 +31,7 @@ function subscribe(callback: () => void) {
 }
 
 export function useTheme() {
-  return useSyncExternalStore(subscribe, current, () => "dark");
+  return useSyncExternalStore<Theme>(subscribe, current, () => "dark");
 }
 
 export function ThemeButton() {

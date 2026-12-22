@@ -3,7 +3,11 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 COPY scripts/monaco-assets.mjs ./scripts/monaco-assets.mjs
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+ARG NPM_LOGLEVEL=notice
+RUN --mount=type=cache,id=codenothic-npm,target=/root/.npm \
+    npm_command=install; \
+    if [ -f package-lock.json ]; then npm_command=ci; fi; \
+    npm "$npm_command" --prefer-offline --no-audit --no-fund --loglevel="$NPM_LOGLEVEL"
 
 FROM dependencies AS build
 COPY . .

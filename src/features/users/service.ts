@@ -51,22 +51,41 @@ export async function profileByHandle(username: string, viewerId?: string) {
 
 export async function dashboard(userId: string) {
   const db = database();
-  const [statistics, breakdown, activity, recent, recommended, contests, achievements] = await Promise.all([
+  const now = new Date();
+  const [statistics, breakdown, activity, recent, recommended, contests, achievements, bookmarks] = await Promise.all([
     db.userStatistics.findUnique({ where: { userId } }),
-    db.$queryRaw<{ difficulty: string; solved: number }[]>`SELECT p.difficulty, COUNT(*)::int AS solved FROM "UserProblemSolve" s JOIN "Problem" p ON p.id = s."problemId" WHERE s."userId" = ${userId}::uuid GROUP BY p.difficulty`,
-    db.userActivity.findMany({ where: { userId, day: { gte: new Date(Date.now() - 365 * 86_400_000) } }, orderBy: { day: "asc" } }),
+    db.$queryRaw<{ difficulty: string; solved: number; total: number }[]>`
+      SELECT p.difficulty, COUNT(s."userId")::int AS solved, COUNT(*)::int AS total
+      FROM "Problem" p
+      LEFT JOIN "UserProblemSolve" s ON s."problemId" = p.id AND s."userId" = ${userId}::uuid
+      WHERE p.state = 'PUBLISHED'
+      GROUP BY p.difficulty
+    `,
+    db.userActivity.findMany({
+      where: { userId, day: { gte: new Date(now.getTime() - 366 * 86_400_000) } },
+      orderBy: { day: "asc" }, select: { day: true, submissions: true },
+    }),
     db.submission.findMany({ where: { userId }, take: 6, orderBy: { createdAt: "desc" }, select: { id: true, language: true, verdict: true, mode: true, createdAt: true, problem: { select: { title: true, slug: true } } } }),
-    db.problem.findMany({ where: { state: "PUBLISHED", solves: { none: { userId } } }, orderBy: [{ difficulty: "asc" }, { number: "asc" }], take: 4, select: { slug: true, title: true, difficulty: true } }),
-    db.contest.findMany({ where: { published: true, startsAt: { lte: new Date() }, endsAt: { gt: new Date() } }, orderBy: { endsAt: "asc" }, take: 3, select: { slug: true, title: true, endsAt: true } }),
+    db.problem.findMany({
+      where: { state: "PUBLISHED", solves: { none: { userId } } },
+      orderBy: [{ difficulty: "asc" }, { number: "asc" }], take: 4,
+      select: { slug: true, title: true, difficulty: true, topics: { take: 2, orderBy: { topic: { name: "asc" } }, select: { topic: { select: { name: true } } } } },
+    }),
+    db.contest.findMany({
+      where: { published: true, endsAt: { gt: now } },
+      orderBy: [{ startsAt: "asc" }, { slug: "asc" }], take: 3,
+      select: { slug: true, title: true, startsAt: true, endsAt: true, rated: true, participants: { where: { userId }, select: { userId: true } } },
+    }),
     db.userAchievement.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 5, include: { achievement: true } }),
+    db.bookmark.count({ where: { userId, problem: { state: "PUBLISHED" } } }),
   ]);
   const days = new Set(activity.filter((day) => day.submissions > 0).map((day) => day.day.toISOString().slice(0, 10)));
-  const cursor = new Date();
+  const cursor = new Date(now);
   let streak = 0;
   if (!days.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
   while (days.has(cursor.toISOString().slice(0, 10))) {
     streak += 1;
     cursor.setUTCDate(cursor.getUTCDate() - 1);
   }
-  return { statistics, breakdown, activity, recent, recommended, contests, achievements, streak };
+  return { now, statistics, breakdown, activity, recent, recommended, contests, achievements, streak, bookmarks };
 }

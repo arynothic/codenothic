@@ -1,15 +1,41 @@
 import { test, expect } from "@playwright/test";
 
 test("browse the catalog, filter, and open the practice workspace", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Think. Code. Compete." })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(32, 21, 24)");
   await page.getByRole("link", { name: "Explore Problems" }).click();
-  await page.getByRole("textbox", { name: "Search problems" }).fill("two sum");
-  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
+  await page.getByText("More filters", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("difficulty");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/[?&]sort=difficulty(?:&|$)/);
+  await page.getByRole("searchbox", { name: "Search problems" }).fill("two sum");
+  await page.getByRole("combobox", { name: "Difficulty" }).selectOption("EASY");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]difficulty=EASY(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]sort=difficulty(?:&|$)/);
   await page.getByRole("link", { name: "Two Sum", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Two Sum/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Workspace navigation" })).toBeHidden();
   await expect(page.getByRole("link", { name: "Sign in to run code" })).toBeVisible();
-  await expect(page.locator(".monaco-editor")).toBeVisible({ timeout: 15_000 });
+  const divider = page.getByRole("separator", { name: "Description pane width" });
+  await divider.press("ArrowRight");
+  await expect(divider).toHaveAttribute("aria-valuenow", "42");
+  const editorBackground = page.locator(".monaco-editor .monaco-editor-background").first();
+  await expect(editorBackground).toHaveCSS("background-color", "rgb(24, 15, 19)", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(248, 239, 233)");
+  await expect(editorBackground).toHaveCSS("background-color", "rgb(255, 248, 241)");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(divider).toHaveAttribute("aria-valuenow", "42");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(divider).toBeHidden();
+  await page.getByRole("link", { name: "Editor", exact: true }).click();
+  await expect(page).toHaveURL(/#workspace-code$/);
+  await expect(page.getByRole("region", { name: "Code editor" })).toBeInViewport();
 });
 
 test("sign in, run and submit real code, register, and view leaderboard", async ({ page }) => {
@@ -20,6 +46,13 @@ test("sign in, run and submit real code, register, and view leaderboard", async 
   await page.locator('input[name="password"]').fill(process.env.TEST_CLERK_PASSWORD!);
   await page.getByRole("button", { name: /^Continue$/ }).click();
   await expect(page).toHaveURL(/dashboard/);
+  await expect(page.getByRole("heading", { name: "Practice progress" })).toBeVisible();
+  const activity = page.getByRole("region", { name: "Activity" });
+  await activity.getByRole("combobox", { name: "Activity period" }).selectOption("4");
+  const selectedDay = activity.getByRole("button", { pressed: true });
+  const date = await selectedDay.getAttribute("data-day");
+  await selectedDay.press("ArrowLeft");
+  await expect(selectedDay).not.toHaveAttribute("data-day", date!);
   await page.goto("/problems/two-sum");
   const editor = page.locator(".editor-body textarea").first();
   const source = "import sys\nn, t, *a = map(int,sys.stdin.read().split())\ns = {}\nfor i,x in enumerate(a):\n    if t-x in s:\n        print(s[t-x],i)\n        break\n    s[x]=i";
@@ -45,6 +78,7 @@ test("sign in, run and submit real code, register, and view leaderboard", async 
 
 test("creates a Clerk test user and completes onboarding", async ({ page }) => {
   test.skip(!process.env.TEST_SIGNUP_EMAIL || !process.env.TEST_SIGNUP_PASSWORD, "Provide a fresh Clerk test email and password");
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/sign-up");
   await page.locator('input[name="emailAddress"]').fill(process.env.TEST_SIGNUP_EMAIL!);
   await page.locator('input[name="password"]').fill(process.env.TEST_SIGNUP_PASSWORD!);
@@ -55,8 +89,11 @@ test("creates a Clerk test user and completes onboarding", async ({ page }) => {
     await page.getByRole("button", { name: /^Continue$/ }).click();
   }
   await expect(page).toHaveURL(/onboarding/);
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(32, 21, 24)");
   await page.getByRole("textbox", { name: "Username" }).fill(`e2e_${Date.now()}`);
   await page.getByRole("textbox", { name: "Display name" }).fill("E2E Member");
-  await page.getByRole("button", { name: "Finish setup" }).click();
+  const finishSetup = page.getByRole("button", { name: "Finish setup" });
+  await expect(finishSetup).toHaveCSS("background-color", "rgb(255, 174, 131)");
+  await finishSetup.click();
   await expect(page).toHaveURL(/dashboard/);
 });

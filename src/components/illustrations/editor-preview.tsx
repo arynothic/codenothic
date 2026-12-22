@@ -1,15 +1,15 @@
 import { Check, CheckCircle2, Code2 } from "lucide-react";
 
 const code = [
-  <span key="comment" className="code-muted"># Find two distinct numbers that add up to target.</span>,
-  <span key="def"><span className="code-purple">def</span> <span className="code-blue">two_sum</span>(nums, target):</span>,
+  <span key="comment" className="code-comment"># Find two distinct numbers that add up to target.</span>,
+  <span key="def"><span className="code-keyword">def</span> <span className="code-function">two_sum</span>(nums, target):</span>,
   "    seen = {}",
-  <span key="loop">    <span className="code-purple">for</span> index, value <span className="code-purple">in</span> enumerate(nums):</span>,
+  <span key="loop">    <span className="code-keyword">for</span> index, value <span className="code-keyword">in</span> enumerate(nums):</span>,
   "        complement = target - value",
-  <span key="if">        <span className="code-purple">if</span> complement <span className="code-purple">in</span> seen:</span>,
-  <span key="return">            <span className="code-purple">return</span> [seen[complement], index]</span>,
+  <span key="if">        <span className="code-keyword">if</span> complement <span className="code-keyword">in</span> seen:</span>,
+  <span key="return">            <span className="code-keyword">return</span> [seen[complement], index]</span>,
   "        seen[value] = index",
-  <span key="last">    <span className="code-purple">return</span> []</span>,
+  <span key="last">    <span className="code-keyword">return</span> []</span>,
 ];
 
 export function EditorPreview() {

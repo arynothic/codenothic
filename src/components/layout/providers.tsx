@@ -10,6 +10,26 @@ type Toast = { id: string; message: string; error?: boolean };
 const ToastContext = createContext<(message: string, error?: boolean) => void>(() => {});
 export const useToast = () => useContext(ToastContext);
 
+const clerkAppearance = {
+  variables: {
+    colorPrimary: "var(--accent-solid)",
+    colorPrimaryForeground: "var(--accent-foreground)",
+    colorForeground: "var(--text)",
+    colorMutedForeground: "var(--secondary)",
+    colorNeutral: "var(--text)",
+    colorBackground: "var(--surface)",
+    colorMuted: "var(--elevated)",
+    colorBorder: "var(--border)",
+    colorInput: "var(--bg)",
+    colorInputForeground: "var(--text)",
+    colorDanger: "var(--error)",
+    colorSuccess: "var(--success)",
+    colorWarning: "var(--amber)",
+    colorModalBackdrop: "var(--backdrop)",
+    fontFamily: "var(--sans)",
+  },
+};
+
 export function AppProviders({ children, clerkKey }: { children: ReactNode; clerkKey?: string }) {
   const [query] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }));
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -33,5 +53,12 @@ export function AppProviders({ children, clerkKey }: { children: ReactNode; cler
     </ToastContext.Provider>
   </QueryClientProvider></MotionConfig>;
 
-  return clerkKey ? <ClerkProvider publishableKey={clerkKey} signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/dashboard" signUpFallbackRedirectUrl="/onboarding">{content}</ClerkProvider> : content;
+  return clerkKey ? <ClerkProvider
+    publishableKey={clerkKey}
+    appearance={clerkAppearance}
+    signInUrl="/sign-in"
+    signUpUrl="/sign-up"
+    signInFallbackRedirectUrl="/dashboard"
+    signUpFallbackRedirectUrl="/onboarding"
+  >{content}</ClerkProvider> : content;
 }

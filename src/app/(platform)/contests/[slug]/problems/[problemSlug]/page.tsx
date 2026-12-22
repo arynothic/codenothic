@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProblemWorkspace } from "@/components/editor/problem-workspace";
 import { ContestCountdown } from "@/components/platform/contest-controls";
@@ -18,8 +17,14 @@ export default async function ContestProblemPage({ params }: { params: Promise<{
     getContest(slug.data, user?.id),
   ]);
   if (!problem || !contest) notFound();
-  return <div className="stack">
-    <div className="row between"><Link href={`/contests/${contest.slug}`} className="text-action">{contest.title}</Link><ContestCountdown startsAt={contest.startsAt.toISOString()} endsAt={contest.endsAt.toISOString()} serverTime={contestTime()}/></div>
-    <ProblemWorkspace problem={problem} member={Boolean(user)} contestSlug={contest.slug} canSubmit={contest.phase === "active" && contest.registered}/>
-  </div>;
+  return <ProblemWorkspace
+    problem={problem}
+    member={Boolean(user)}
+    canSubmit={contest.phase === "active" && contest.registered}
+    contest={{
+      slug: contest.slug,
+      title: contest.title,
+      countdown: <ContestCountdown startsAt={contest.startsAt.toISOString()} endsAt={contest.endsAt.toISOString()} serverTime={contestTime()}/>,
+    }}
+  />;
 }
