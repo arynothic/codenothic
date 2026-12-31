@@ -28,6 +28,8 @@ For the ink-and-paper redesign, ESLint, the 15 unit tests, stylesheet compilatio
 
 The navbar was checked with guest, member, and admin renders. The Playwright specs cover the active Problems link, mobile visibility, and keyboard access to Bookmarks through More.
 
+The public browser check waits for Monaco to mount before focusing the workspace divider. It then presses ArrowRight once and checks that the new width survives a reload. On the frontend refresh run, all 16 executed live integration checks passed and the browser check failed at the divider.
+
 Both Verify jobs passed for `e582490`. The run covered the production build, public catalog browser flow, all seven sandbox toolchains, the Go executable handoff at a 64 MiB case limit, live private verdict delivery, and a rated contest settlement. The project owner confirmed the run. [GitHub checks](https://github.com/arynothic/codenothic/commit/e582490/checks)
 
 The authenticated browser flow is the remaining deployment acceptance check. Start a seeded stack using [Local setup](setup.md) and configure a Clerk test app. In the browser, sign up, finish onboarding, open Two Sum, run a custom test, and submit. Confirm the verdict appears without refreshing. Follow the same flow with a Go solution, then register for an upcoming contest and check standings.

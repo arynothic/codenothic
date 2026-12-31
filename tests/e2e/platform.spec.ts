@@ -31,11 +31,14 @@ test("browse the catalog, filter, and open the practice workspace", async ({ pag
   await expect(page.getByRole("heading", { name: /Two Sum/ })).toBeVisible();
   await expect(problems).toHaveAttribute("aria-current", "location");
   await expect(page.getByRole("link", { name: "Sign in to run code" })).toBeVisible();
-  const divider = page.getByRole("separator", { name: "Description pane width" });
-  await divider.press("ArrowRight");
-  await expect(divider).toHaveAttribute("aria-valuenow", "42");
   const editorBackground = page.locator(".monaco-editor .monaco-editor-background").first();
   await expect(editorBackground).toHaveCSS("background-color", "rgb(17, 18, 16)", { timeout: 15_000 });
+
+  const divider = page.getByRole("separator", { name: "Description pane width" });
+  await divider.focus();
+  await expect(divider).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(divider).toHaveAttribute("aria-valuenow", "42");
   await page.getByRole("button", { name: "Switch to light theme" }).click();
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 243, 237)");
   await expect(editorBackground).toHaveCSS("background-color", "rgb(250, 249, 244)");
