@@ -35,7 +35,7 @@ export default async function ProblemsPage({ searchParams }: { searchParams: Pro
   const clearUrl = catalogUrl(defaults, { saved: filters.saved, perPage: filters.perPage });
   const active = Boolean(filters.q || filters.difficulty || filters.topic || moreCount);
   const rates = [...new Set([0, 25, 50, 75, 90, filters.acceptance])].sort((a, b) => a - b);
-  return <div className="catalog" data-public={!user || undefined}>
+  return <div className="catalog">
     <header className="catalog-heading">
       <h1>{filters.saved ? "Bookmarked problems" : "Problems"}</h1>
       <p>{data.total.toLocaleString("en")} {data.total === 1 ? "problem" : "problems"}</p>

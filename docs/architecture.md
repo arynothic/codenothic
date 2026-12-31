@@ -26,7 +26,7 @@ flowchart LR
 - Compose seeds the practice catalog after migrations. The seed inserts published problem definitions by slug, so revisions used by previous submissions and contests stay available. [Practice catalog](catalog.md)
 - Contest score calculation runs server-side from persisted verdicts. PostgreSQL persists standings and rating history. Redis ranking caches are rebuilt from SQL and can be flushed.
 - The execution service accepts bounded source and input from the authenticated worker. It holds no app, Clerk, database or Redis credentials. Its Docker daemon lives on a dedicated Linux judge host. Every evaluation requests gVisor explicitly and fails closed if the runtime is unavailable. Production requires network isolation between the host and application stores.
-- The website, Clerk components, and Monaco editor share a warm orange and berry palette with cream and cocoa modes. Interactive components use shared spacing, typography, focus and reduced motion conventions. [Design system](design.md)
+- The website, Clerk components, and Monaco editor share ink and paper palettes with a shared ember accent. Interactive components use shared spacing, typography, focus and reduced motion conventions. [Design system](design.md)
 
 ## Database relationships
 

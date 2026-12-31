@@ -24,6 +24,10 @@ The repository history includes a commit for each development phase. In a regula
 
 ## Verification status
 
+For the ink-and-paper redesign, ESLint, the 15 unit tests, stylesheet compilation, and server rendering of the example and progress widgets passed locally. The public Playwright test now covers stepping through and resetting Two Sum. Browser execution was blocked by the local sandbox. The production build and full type check were blocked by missing local packages and npm registry DNS resolution.
+
+The navbar was checked with guest, member, and admin renders. The Playwright specs cover the active Problems link, mobile visibility, and keyboard access to Bookmarks through More.
+
 Both Verify jobs passed for `e582490`. The run covered the production build, public catalog browser flow, all seven sandbox toolchains, the Go executable handoff at a 64 MiB case limit, live private verdict delivery, and a rated contest settlement. The project owner confirmed the run. [GitHub checks](https://github.com/arynothic/codenothic/commit/e582490/checks)
 
 The authenticated browser flow is the remaining deployment acceptance check. Start a seeded stack using [Local setup](setup.md) and configure a Clerk test app. In the browser, sign up, finish onboarding, open Two Sum, run a custom test, and submit. Confirm the verdict appears without refreshing. Follow the same flow with a Go solution, then register for an upcoming contest and check standings.

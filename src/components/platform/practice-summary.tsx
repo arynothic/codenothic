@@ -20,17 +20,6 @@ export function PracticeSummary({ breakdown, streak, accepted, submissions, rati
   const percent = fraction(solved, total);
 
   return <section className="dashboard-hero" aria-labelledby="practice-progress-title">
-    <svg className="dashboard-hero-art" viewBox="0 0 620 370" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 9 }, (_, index) => <ellipse
-        key={index}
-        cx={452 + index * 8}
-        cy={102 + index * 6}
-        rx={162 + index * 18}
-        ry={72 + index * 13}
-        transform="rotate(-24 452 102)"
-        stroke="currentColor"
-      />)}
-    </svg>
     <div className="dashboard-hero-content">
       <div className="dashboard-hero-copy">
         <h2 id="practice-progress-title"><Target size={20}/> Practice progress</h2>
